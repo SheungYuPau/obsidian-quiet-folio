@@ -6,7 +6,8 @@ import {
   check,
   equal,
   guardLength,
-  inputLimit,
+  bufferLimit,
+  loadGuard,
   join,
   key,
   kind,
@@ -21,6 +22,7 @@ import {
 import { editedText, type Plain } from './text';
 
 export type Snapshot = { file: TFile; path: string; bytes: Uint8Array; mtime: number };
+export type FileStamp = { file: TFile; path: string; size: number; mtime: number };
 const conflict = '源文件已在外部更改、移动或删除。为避免覆盖，请先保留草稿，再重新打开。';
 const busy = new WeakSet<Vault>();
 async function exclusive<T>(vault: Vault, task: () => Promise<T>) {
@@ -40,11 +42,25 @@ function identity(vault: Vault, file: TFile, path: string) {
   checked(vault, path);
   check(file.path === path && vault.getFileByPath(path) === file, conflict);
 }
-async function diskSize(vault: Vault, path: string, limit: number) {
+async function diskSize(vault: Vault, path: string, limit?: number) {
   const s = await vault.adapter.stat(path);
   check(s?.type === 'file', conflict);
-  guardLength(s.size, limit);
+  check(Number.isSafeInteger(s.size) && s.size >= 0, '无法确认文件大小，请检查本地文件权限并重新打开。');
+  if (limit !== undefined) guardLength(s.size, limit);
   return s;
+}
+export async function fileStamp(vault: Vault, file: TFile): Promise<FileStamp> {
+  const path = file.path;
+  identity(vault, file, path);
+  check(kind(path) !== 'unsupported', '此类型由原生视图处理或暂不支持，未改动文件。');
+  const { size, mtime } = await diskSize(vault, path);
+  identity(vault, file, path);
+  return { size, mtime, path, file };
+}
+export async function verifyStamp(vault: Vault, stamp: FileStamp) {
+  identity(vault, stamp.file, stamp.path);
+  const now = await fileStamp(vault, stamp.file);
+  check(now.path === stamp.path && now.size === stamp.size && now.mtime === stamp.mtime, conflict);
 }
 async function readFile(vault: Vault, file: TFile, limit: number) {
   const path = file.path;
@@ -64,7 +80,7 @@ export async function readImage(vault: Vault, path: string, limit: number) {
 }
 export async function capture(vault: Vault, file: TFile): Promise<Snapshot> {
   check(kind(file.path) !== 'unsupported', '此类型由原生视图处理或暂不支持，未改动文件。');
-  return readFile(vault, file, inputLimit(file.path));
+  return readFile(vault, file, bufferLimit(file.path));
 }
 export async function unchanged(vault: Vault, snap: Snapshot) {
   identity(vault, snap.file, snap.path);
@@ -125,7 +141,8 @@ export function saveCopy(
         kind(path) === kind(snap.path),
       '副本需保留原目录及原扩展名。',
     );
-    guardLength(data.length, inputLimit(path));
+    loadGuard(snap.path, snap.bytes.length);
+    loadGuard(path, data.length);
     await unused(vault, path);
     await unchanged(vault, snap);
     abortIf(signal);
@@ -148,7 +165,8 @@ export function saveOriginal(
       !plain.copyOnly && !plain.readOnly && ['text', 'html'].includes(kind(snap.path)),
       '此格式只可另存或预览。',
     );
-    const next = editedText(plain, value, inputLimit(snap.path));
+    loadGuard(snap.path, snap.bytes.length);
+    const next = editedText(plain, value, bufferLimit(snap.path));
     check(!equal(next, snap.bytes), '文字没有变化。');
     const before = strict(snap.bytes),
       after = strict(next);

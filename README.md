@@ -4,7 +4,7 @@
 
 Open a file in an Obsidian vault, read it offline and decide whether to change it. Quiet Folio is intended for people who keep text files, saved articles, Word documents and archives alongside their notes. The controls are in Simplified Chinese and work with touch or a mouse.
 
-For example, open `walk.html` to read an article with a local photo. Choose **编辑源码** to edit the original HTML. Or open `travel.zip`, select just `资料/观测.txt` and choose **解压所选**. Opening the archive creates no files.
+**1.1.0 pre-release** · Open a 5 MiB `river.txt` and jump to its last page. Plain-text reading has no fixed total-size limit. It needs a readable local resource or a file selected through the system picker. Editing has a separate 2 MiB budget. Open `walk.html` to read a saved article, or select just `资料/观测.txt` from `travel.zip` and choose **解压所选**. Opening the archive creates no files.
 
 **Before installing** · The same package targets Android and Windows. Neither native client has been verified yet. Try a disposable vault first. DOCX edits are limited to a single simple paragraph per new copy. There is no account, cloud renderer, system decompressor or runtime download.
 
@@ -14,7 +14,7 @@ For example, open `walk.html` to read an article with a local photo. Choose **�
 
 ## Install
 
-1. Start with Obsidian **1.8.0 or newer**. Download `quiet-folio-1.0.0.zip` from the release assets or use a verified [local build](#build-and-test). The repository source archive is for development.
+1. Start with Obsidian **1.8.0 or newer**. Use the verified `quiet-folio-1.1.0.zip` installation asset for this pre-release or a [local build](#build-and-test). The source ZIP is for development. To update, save drafts, disable the plugin, close Obsidian and move the existing `quiet-folio` folder outside the vault for rollback.
 2. Close Obsidian. Extract the ZIP once, outside the vault. Copy the complete `quiet-folio` folder into `<vault>/.obsidian/plugins/`. With a custom configuration folder, replace `.obsidian` accordingly.
 3. Verify that `<vault>/.obsidian/plugins/quiet-folio/manifest.json` sits directly beside `main.js` and `styles.css`. Keep `LICENSE` and `THIRD_PARTY_NOTICES.txt` together with them.
 4. Reopen the vault, review and allow community plugins in **Settings → Community plugins**, then enable **简阅**. On Android, a file manager may need **Show hidden files** and access to the vault directory. Use a location you can manage. On Windows, avoid an extra `quiet-folio/quiet-folio/` nesting level.
@@ -32,13 +32,28 @@ Use temporary files with no sensitive information.
 
 *Chromium test harness, 360 CSS pixels wide.*
 
+## Reading a large file
+
+Open the text from Files, from **用简阅打开** in the file menu or via **简阅 → 打开库内文件**. Above 1 MiB, the plugin first tries to read the local file in pages of about 64,000 bytes. Tap **上一页** or **下一页**, or enter the page number and tap **跳转**. The number after the slash is the last page. Text continues through the end of the file if all requested pages decode. A failed page leaves the previous one visible.
+
+<img src="docs/images/text-last.png" width="300" alt="Last page of a 5 MiB example with an END marker and a page number of 82 out of 82">
+
+*Installed bundle in a 360-pixel Chromium test viewport. The sample contains 5 MiB plus 13 bytes.*
+
+- **本地分段** reads byte ranges. **本地顺序流** scans from the beginning when going back, so a long jump can take time. **关闭** stops a pending read.
+- If the host cannot deliver usable local bytes, choose **选择本地原文件** and select the same file on local storage. This reads a separate read-only snapshot through the system picker. Only name and length can be matched. If neither route is available, check file permissions and keep a local copy accessible to the picker. Text up to 2 MiB can also use the original bounded vault reader.
+- An **编辑** action from a page reloads and validates the entire vault file. The editor and backup need a full snapshot. Above 2 MiB, edit a smaller copy in a local tool. Files opened through the picker stay read-only at any size.
+- For HTML above 1 MiB, only the opening 64 KB or so is laid out. Choose **查看完整源码** to page through the entire source. The excerpt may end mid-paragraph or contain only metadata. Full HTML parsing and source editing stay limited to 1 MiB.
+
+See [local reading and its limits](docs/READING.md) for host behavior, encoding and storage requirements.
+
 ## What is supported
 
 | Group | Reading | Writing |
 | --- | --- | --- |
-| TXT, JSON/JSONL, YAML/YML, CSV/TSV, XML, TOML/INI, logs and code | Plain source with long files paged | Explicit source edit. No parsing or reformatting of values |
+| TXT, JSON/JSONL, YAML/YML, CSV/TSV, XML, TOML/INI, logs and code | Plain source, paged as needed, no total byte ceiling | Explicit full-source edit up to 2 MiB. No parsing or reformatting of values |
 | Other likely text | Choose **打开库内文件** or the file menu **用简阅打开** | Same checks as known text. Suspicious files are refused |
-| HTML / HTM | Static article, headings, lists, tables, code and safe raster images | Edit the original source only |
+| HTML / HTM | Static article up to 1 MiB. Above that, an opening excerpt and full paged source | Edit the original source only, up to 1 MiB |
 | DOCX | Body paragraphs and table text. Images and complex objects may be represented by placeholders | One simple body paragraph in a separate DOCX. No overwrite |
 | ZIP | Directory first. Stored and Deflate entries | Extract checked files or folders only |
 | TAR, TAR.GZ, TGZ, single GZIP | Regular files and directories, limited PAX/GNU names | Selective extraction. Gzip is decoded in memory for listing |
@@ -54,16 +69,17 @@ The [machine-readable capability list](capabilities.json) includes all predefine
 - DOCX uses the existing package. A direct body paragraph must contain one supported run and one text node. Only that text is escaped and replaced. Mixed styles, fields, tables and links cannot be edited this way. Protection, revisions, signatures and other complex structures can make the entire file read-only. A copy retains other package contents, including existing relationships. Review untrusted documents before using an external Office application.
 - Source changes, moves and competing edits block a save. The plugin compares disk bytes, path, modification time and the current text inside `Vault.process`. The underlying storage and sync service are outside the plugin’s transaction. Avoid editing the same file on two devices at once. **查看未保存草稿** lets you copy an interrupted draft during this session. Restarting or disabling the plugin clears in-memory drafts.
 - ZIP64, encrypted or split archives, unsupported codecs, links, devices, hidden or reserved paths, and ambiguous names may be refused as a whole. The plugin rejects path traversal and normalization collisions. Extraction keeps directory structure, without reproducing ownership or permissions. Files are never opened or run automatically. Use ordinary vault folders, avoiding filesystem links or junctions.
-- Defaults in MiB are 2 for text, 1 for HTML, 12 for DOCX, 20 for ZIP/TAR/GZIP and 12 for RAR/7z. Up to 512 entries, 16 MiB per file and 48 MiB total, reduced to 12 and 28 MiB for RAR/7z. Additional ratio, path, media and parser limits apply. A 20-second worker timeout protects the RAR/7z path.
+- Whole-file parsing limits in MiB are 12 for DOCX (4 for the main XML), 20 for ZIP/TAR/GZIP and 12 for RAR/7z. Up to 512 entries, 16 MiB per file and 48 MiB total, reduced to 12 and 28 MiB for RAR/7z. Additional ratio, path, media and parser limits apply. A 20-second worker timeout protects the RAR/7z path.
 
 ## Compatibility
 
 <!-- validation:start -->
 | Target | Evidence |
 | --- | --- |
+| Android / phone | No native run |
 | Android / HONOR Pad 9 | No native run |
 | Windows | No native run |
-| Linux / Obsidian 1.15.1 | Launch blocked before plugin load |
+| Linux / Obsidian 1.15.1 | Previous launch blocked before plugin load. No 1.1.0 run |
 | Chromium 156 | Touch viewport with an API test double |
 | Node.js 24 | API test double with temporary disk files |
 <!-- validation:end -->

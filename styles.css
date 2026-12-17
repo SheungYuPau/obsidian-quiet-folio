@@ -44,6 +44,26 @@
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
 .qf-root .qf-foot:empty, .qf-root .qf-status:empty { display: none; }
+.qf-root .qf-pages {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.qf-root .qf-pages input {
+  width: 4.1em;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 4px;
+  text-align: center;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.qf-root .qf-pages button { padding-inline: 9px; }
+.qf-root .qf-pages span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qf-root .qf-summary { padding: 8px var(--qf-gutter); overflow-wrap: anywhere; }
 .qf-root .qf-field { flex: 1 1 270px; }
 .qf-root .qf-field input { min-width: 0; flex: 1 1 170px; max-width: 100%; height: 40px; }
 .qf-root button, .qf-drafts button {

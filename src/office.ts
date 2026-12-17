@@ -186,7 +186,16 @@ export class Office {
   readonly lock: string;
   constructor(bytes: Uint8Array) {
     const zip = (this.zip = new Zip(bytes, true));
-    const text = (name: string, max: number) => strict(zip.read(zip.get(name), max));
+    const text = (name: string, max: number) => {
+      const part = zip.get(name);
+      check(
+        part.size <= max,
+        name === main
+          ? 'DOCX 正文 XML 超过 4 MiB，解析内存过高。请用本地 Office 将文档拆成较小副本。'
+          : 'DOCX 元数据超过 512 KiB，请用本地 Office 另存精简副本。',
+      );
+      return strict(zip.read(part, max));
+    };
     const types = xml(text('[Content_Types].xml', 512 * 1024));
     check(
       types.ns === content &&

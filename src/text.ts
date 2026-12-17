@@ -1,4 +1,4 @@
-import { check, equal, guardLength, strict, utf8, LIMIT } from './safety';
+import { check, equal, guardLength, strict, utf8, LIMIT, size } from './safety';
 
 export type Encoding = 'UTF-8' | 'UTF-8 BOM' | 'UTF-16LE' | 'UTF-16BE' | 'GB18030?';
 export interface Plain {
@@ -10,11 +10,11 @@ export interface Plain {
   copyOnly: boolean;
 }
 const unsafe = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ufffe\uffff\ud800-\udfff]/u;
-function valid(s: string) {
+export function validText(s: string) {
   check(!unsafe.test(s), '检测到二进制、控制字符或损坏文本，已停止。');
 }
 function bytesOf(raw: string, encoding: Encoding): Uint8Array {
-  valid(raw);
+  validText(raw);
   check(encoding !== 'GB18030?', '编码不确定，不能写入');
   if (encoding === 'UTF-8' || encoding === 'UTF-8 BOM')
     return utf8.encode((encoding === 'UTF-8 BOM' ? '\ufeff' : '') + raw);
@@ -91,11 +91,7 @@ function lineMap(value: string, source?: Plain) {
   if (used) result.push(String.fromCharCode(...chunk.subarray(0, used)));
   return result.join('');
 }
-export function readText(b: Uint8Array): Plain {
-  guardLength(b.length, LIMIT.text);
-  let encoding: Encoding = 'UTF-8',
-    raw: string,
-    readOnly: string | undefined;
+export function encodingPrefix(b: Uint8Array): Encoding {
   const begins = (...p: number[]) => p.every((n, i) => b[i] === n);
   check(
     !begins(0, 0, 254, 255) &&
@@ -109,15 +105,23 @@ export function readText(b: Uint8Array): Plain {
       !begins(127, 69, 76, 70),
     '疑似二进制或不支持的编码，已停止。',
   );
-  if (begins(255, 254) || begins(254, 255)) {
-    encoding = b[0] === 255 ? 'UTF-16LE' : 'UTF-16BE';
+  if (begins(255, 254)) return 'UTF-16LE';
+  if (begins(254, 255)) return 'UTF-16BE';
+  if (begins(239, 187, 191)) return 'UTF-8 BOM';
+  return 'UTF-8';
+}
+export function readText(b: Uint8Array): Plain {
+  guardLength(b.length, LIMIT.textEdit);
+  let encoding: Encoding = encodingPrefix(b),
+    raw: string,
+    readOnly: string | undefined;
+  if (encoding.startsWith('UTF-16')) {
     try {
       raw = strict(b.subarray(2), encoding);
     } catch {
       throw new Error('UTF-16 数据不完整，不能编辑');
     }
-  } else if (begins(239, 187, 191)) {
-    encoding = 'UTF-8 BOM';
+  } else if (encoding === 'UTF-8 BOM') {
     try {
       raw = strict(b.subarray(3));
     } catch {
@@ -137,7 +141,7 @@ export function readText(b: Uint8Array): Plain {
       readOnly = '按 GB18030 试读，编码未经确认，仅供预览。';
     }
   }
-  valid(raw);
+  validText(raw);
   if (!readOnly) check(equal(bytesOf(raw, encoding), b), '无法无损往返该编码，不能编辑');
   const declared = declaration(raw);
   if (
@@ -152,7 +156,9 @@ export function readText(b: Uint8Array): Plain {
   if (raw.includes('\ufffd')) readOnly = '文本中存在替换字符，仅供预览。';
   return {
     raw,
-    editor: lineMap(raw),
+    get editor() {
+      return lineMap(raw);
+    },
     eol: lineEnding(raw),
     encoding,
     readOnly,
@@ -160,14 +166,17 @@ export function readText(b: Uint8Array): Plain {
   };
 }
 
-export function editedText(t: Plain, value: string, max: number = LIMIT.text) {
+export function editedText(t: Plain, value: string, max: number = LIMIT.textEdit) {
   check(!t.readOnly, t.readOnly ?? '只读');
-  guardLength(value.length, max);
-  valid(value);
+  max = Math.min(max, LIMIT.textEdit);
+  const tooLarge =
+    '修改后超过编辑上限 ' + size(max) + '。原件未改，草稿仍在当前编辑器，请缩短内容或复制到本地编辑器。';
+  check(value.length <= max, tooLarge);
+  validText(value);
   check(!value.includes('\r'), '编辑器换行异常，不能保存');
   const raw = lineMap(value, t);
   const data = bytesOf(raw, t.encoding);
-  guardLength(data.length, max);
+  check(data.length <= max, tooLarge);
   const reread = readText(data);
   check(
     reread.raw === raw && !reread.readOnly && reread.encoding === t.encoding,

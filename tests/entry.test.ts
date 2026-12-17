@@ -35,8 +35,8 @@ function setup(t: TestContext, files: string[], extra: Record<string, Uint8Array
     remove: (p: string) => fs.unlinkSync(target(p)),
     rename: (p: string, d: string) => fs.renameSync(target(p), target(d)),
   };
-  const initial = Object.fromEntries(files.map((f) => [f, sample(f)]));
-  const h = host(doc, { ...initial, ...extra }, disk);
+  const initial = { ...Object.fromEntries(files.map((f) => [f, sample(f)])), ...extra };
+  const h = host(doc, initial, disk);
   const mod = { exports: {} as any };
   Function(
     'module',
@@ -367,14 +367,184 @@ test('case alias synced into a new extraction folder blocks the competing write'
   assert.ok([...h.paths.keys()].some((k) => k.startsWith('travel/简阅-未完成-')));
   h.assertSource('travel.zip');
 });
-test('large file limits reject before reading, large vault opens only chosen file and frees view listeners', async (t) => {
+function localText(t: TestContext, name: string, bytes: Uint8Array, resource = bytes) {
+  const h = setup(t, [], { [name]: bytes });
+  const url = URL.createObjectURL(new Blob([resource]));
+  h.hooks.resource = () => url;
+  t.after(() => URL.revokeObjectURL(url));
+  return h;
+}
+
+test('a >1 MiB document opened from a registered suffix edits the complete validated text, with a byte-exact backup', async (t) => {
+  const name = 'river.log';
+  const original = '\ufeff开篇\r\n' + 'abcde\r\n'.repeat(170000) + '最后\r\n';
+  const bytes = utf8.encode(original);
+  const h = localText(t, name, bytes);
+  await h.direct(name);
+  assert.ok(h.get('.qf-pages'), h.status());
+  assert.equal(h.reads.length, 0);
+  h.click('下一页');
+  await wait(() => h.get('.qf-raw').getAttribute('aria-label')?.startsWith('第 2 页'));
+  assert.ok(!h.get('.qf-raw').textContent?.includes('开篇'));
+  h.click('编辑');
+  await wait(() => h.editor());
+  const expected = original.slice(1).replaceAll('\r\n', '\n');
+  assert.ok(h.editor().value === expected);
+  assert.equal(h.reads.length, 1);
+  h.edit(expected.replace('最后', '改好'));
+  h.assertSource(name);
+  h.click('保存并备份');
+  await wait(() => h.status().includes('已保存'));
+  const backup = [...h.paths.keys()].find((p) => p.endsWith('.bak'))!;
+  assert.deepEqual(h.read(backup), bytes);
+  assert.ok(strict(h.read(name)) === original.replace('最后', '改好'));
+  assert.deepEqual(h.writes, ['create ' + backup, 'process ' + name]);
+});
+
+test('2 MiB is an edit budget, not a read limit. Oversized output leaves the editor and disk intact', async (t) => {
+  const name = 'limit.csv';
+  const src = new Uint8Array(LIMIT.textEdit).fill(65);
+  const h = localText(t, name, src);
+  await h.direct(name);
+  h.click('编辑');
+  await wait(() => h.editor());
+  h.edit('B'.repeat(src.length - 1) + '界');
+  h.click('保存并备份');
+  await wait(() => h.status().includes('编辑上限'));
+  assert.ok(h.editor().value.endsWith('界'));
+  assert.equal(h.writes.length, 0);
+  h.assertSource(name);
+});
+test('file menu and unknown text command reach the genuine last page without whole-file reads, no edit or writes', async (t) => {
+  const name = 'logs/snow.xyzlog';
+  const bytes = utf8.encode('雪'.repeat(1800000) + 'END-完');
+  const h = localText(t, name, bytes);
+  for (const open of [() => h.menu(name)!(), () => h.choose(name)]) {
+    await open();
+    await wait(() => h.get('.qf-pages'));
+    assert.equal(h.button('编辑'), undefined);
+    const page = h.get('input[aria-label=目标页码]') as HTMLInputElement;
+    page.value = String(Math.ceil(bytes.length / LIMIT.pageBytes));
+    h.click('跳转');
+    await wait(() => h.status().includes('末页'));
+    assert.ok(h.get('.qf-raw').textContent?.endsWith('END-完'));
+    assert.ok(h.button('下一页')?.disabled);
+    h.click('上一页');
+    await wait(() => h.button('下一页')?.disabled === false);
+    h.click('关闭');
+    assert.equal(h.workspace.leaves.size, 0);
+  }
+  assert.equal(h.writes.length + h.reads.length, 0);
+  h.assertSource(name);
+});
+test('a corrupt later page leaves the last readable page intact and cannot become an editable file', async (t) => {
+  const name = 'odd.yaml';
+  const bytes = new Uint8Array(LIMIT.pageAfter + 1).fill(65);
+  bytes[LIMIT.pageBytes + 10] = 0;
+  const h = localText(t, name, bytes);
+  await h.direct(name);
+  const before = h.get('.qf-raw').textContent;
+  h.click('下一页');
+  await wait(() => h.status().includes('当前仍显示第 1 页'));
+  assert.equal(h.get('.qf-raw').textContent, before);
+  h.click('编辑');
+  await wait(() => h.status().includes('未进入编辑'));
+  assert.equal(h.editor(), null);
+  h.assertSource(name);
+  assert.equal(h.writes.length, 0);
+});
+test('a stale or mismatched resource with the right length is blocked before entering the editor', async (t) => {
+  const name = 'wrong.log',
+    size = LIMIT.pageAfter + 1;
+  const h = localText(t, name, new Uint8Array(size).fill(65), new Uint8Array(size).fill(66));
+  await h.direct(name);
+  assert.ok(h.get('.qf-raw').textContent?.startsWith('B'));
+  h.click('编辑');
+  await wait(() => h.status().includes('预览内容与磁盘不一致'));
+  assert.equal(h.editor(), null);
+  h.assertSource(name);
+  assert.equal(h.writes.length, 0);
+});
+test('external modifications with or without events, and renaming, stop later page reads and edits', async (t) => {
+  for (const action of ['modify', 'silent', 'rename']) {
+    const name = 'sync.jsonl';
+    const bytes = new Uint8Array(LIMIT.pageAfter + 1).fill(65);
+    const h = localText(t, name, bytes);
+    await h.direct(name);
+    const before = h.get('.qf-raw').textContent;
+    const newBytes = new Uint8Array(bytes.length).fill(66);
+    if (action === 'rename') h.rename(name, 'moved.jsonl');
+    else h.external(name, newBytes, action === 'modify');
+    h.click('下一页');
+    await wait(() => h.status().includes('外部更改'));
+    h.click('编辑');
+    assert.equal(h.editor(), null);
+    assert.equal(h.get('.qf-raw').textContent, before);
+    assert.equal(h.writes.length, 0);
+    if (action === 'rename') assert.deepEqual(h.read('moved.jsonl'), bytes);
+    else assert.deepEqual(h.read(name), newBytes);
+    h.click('关闭');
+  }
+});
+test('large HTML defaults to a labelled inert excerpt and its complete paged source remains read-only', async (t) => {
+  const name = 'lake.html';
+  const bytes = utf8.encode(
+    '<article><h1>湖</h1><script>notVisible()</script><p>' + '水'.repeat(750000) + '</p></article>',
+  );
+  const h = localText(t, name, bytes);
+  await h.direct(name);
+  assert.equal(h.get('article h1').textContent, '湖');
+  assert.equal(h.get('script'), null);
+  assert.match(h.status(), /开头/);
+  assert.equal(h.button('编辑源码'), undefined);
+  h.click('查看完整源码');
+  assert.ok(h.get('.qf-raw').textContent?.includes('<script>notVisible()</script>'));
+  const field = h.get('.qf-pages input') as HTMLInputElement;
+  field.value = String(Math.ceil(bytes.length / LIMIT.pageBytes));
+  h.click('跳转');
+  await wait(() => h.status().includes('末页'));
+  assert.ok(h.get('.qf-raw').textContent?.endsWith('</p></article>'));
+  h.click('预览开头');
+  assert.equal(h.get('article h1').textContent, '湖');
+  h.click('关闭');
+  assert.equal(h.writes.length + h.reads.length, 0);
+  h.assertSource(name);
+});
+test('missing host URI keeps the earlier whole-file checks available for editable text up to 2 MiB', async (t) => {
+  const name = 'small.log';
+  const bytes = new Uint8Array(LIMIT.pageAfter + 1).fill(65);
+  const h = setup(t, [], { [name]: bytes });
+  await h.direct(name);
+  assert.ok(h.button('编辑'));
+  assert.equal(h.reads.length, 1);
+  assert.equal(h.writes.length, 0);
+  h.assertSource(name);
+});
+
+test('small-buffer fallback preserves the actual binary rejection reason', async (t) => {
+  const name = 'binary.log';
+  const h = setup(t, [], { [name]: new Uint8Array(LIMIT.pageAfter + 1) });
+  await h.direct(name);
+  assert.match(h.status(), /二进制/);
+  assert.equal(h.editor(), null);
+  assert.equal(h.button('编辑'), undefined);
+  assert.equal(h.writes.length, 0);
+  h.assertSource(name);
+});
+test('missing resource offers a picker, archive guards precede reads, and large vault opens free listeners', async (t) => {
   const h = setup(t, ['daily.log', 'gbk.txt', 'unknown.bintext'], {
-    'huge.txt': new Uint8Array(LIMIT.text + 1),
+    'huge.txt': new Uint8Array(LIMIT.textEdit + 1),
     'big.html': new Uint8Array(LIMIT.html + 1),
     'big.zip': new Uint8Array(LIMIT.archive + 1),
     'big.docx': new Uint8Array(LIMIT.docx + 1),
   });
-  for (const name of ['huge.txt', 'big.html', 'big.zip', 'big.docx']) {
+  for (const name of ['huge.txt', 'big.html']) {
+    await h.choose(name);
+    assert.ok(h.button('选择本地原文件'));
+    assert.match(h.status(), /分段读取通道/);
+    h.click('关闭');
+  }
+  for (const name of ['big.zip', 'big.docx']) {
     await h.choose(name);
     assert.match(h.status(), /上限/);
     h.click('关闭');

@@ -1,16 +1,19 @@
 {
   "id": "quiet-folio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minAppVersion": "1.8.0",
   "defaults": {
     "open": "read-only",
-    "network": false,
+    "externalNetwork": false,
+    "localRead": "host-generated-local-resource-or-user-selected-file",
     "overwriteExistingExtraction": false,
     "docx": "copy-only",
     "nativeViewsClaimed": false
   },
   "limits": {
-    "text": 2097152,
+    "pageAfter": 1048576,
+    "pageBytes": 64000,
+    "textEdit": 2097152,
     "html": 1048576,
     "archive": 20971520,
     "docx": 12582912,
@@ -27,7 +30,28 @@
     "dirs": 512,
     "extra": 12582912,
     "extraTotal": 29360128,
-    "extraEntry": 12582912
+    "extraEntry": 12582912,
+    "textReadTotalBytes": null
+  },
+  "pagedReading": {
+    "appliesAboveBytes": 1048576,
+    "sourcePageBytes": 64000,
+    "maxSliceBytes": 64008,
+    "routes": [
+      "local-range",
+      "local-sequential-stream",
+      "checked-small-text-buffer",
+      "read-only-file-picker"
+    ],
+    "navigation": [
+      "previous",
+      "next",
+      "jump"
+    ],
+    "text": "until-eof-subject-to-readable-local-source-and-decoding",
+    "html": "inert-opening-excerpt-and-full-paged-source",
+    "editRequires": "fresh-complete-validated-vault-snapshot",
+    "pickerCanWrite": false
   },
   "extensions": {
     "plain": [
@@ -125,14 +149,14 @@
   "formats": [
     {
       "group": "text",
-      "read": "source",
+      "read": "source-without-total-size-ceiling",
       "write": "utf8-original-with-backup-or-copy / utf16-bom-copy / tentative-gb18030-read-only",
       "extract": "none"
     },
     {
       "group": "html",
-      "read": "inert-article-or-source",
-      "write": "source-same-as-text",
+      "read": "inert-article-or-excerpt-with-paged-source",
+      "write": "source-within-html-budget",
       "extract": "none"
     },
     {
@@ -168,6 +192,10 @@
   ],
   "platforms": [
     {
+      "name": "Android / phone",
+      "state": "unverified"
+    },
+    {
       "name": "Android / HONOR Pad 9",
       "state": "unverified"
     },
@@ -177,7 +205,7 @@
     },
     {
       "name": "Linux / Obsidian 1.15.1",
-      "state": "blocked-before-plugin-load"
+      "state": "prior-launch-blocked"
     },
     {
       "name": "Chromium 156",

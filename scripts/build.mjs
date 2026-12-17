@@ -49,8 +49,22 @@ assert.deepEqual(
 );
 assert.doesNotMatch(
   js,
-  /\b(?:fetch|XMLHttpRequest|WebSocket|eval|require\(["'](?:node:|fs|electron|path))\s*\(/,
+  /\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|eval|require\(["'](?:node:|fs|electron|path))\s*\(/,
 );
+// Only the local-resource transport may read a host-generated URI.
+assert.equal((js.match(/\bfetch\s*\(/g) ?? []).length, 1);
+for (const f of fs.readdirSync('src').filter((f) => f.endsWith('.ts'))) {
+  const source = fs.readFileSync('src/' + f, 'utf8');
+  assert.equal((source.match(/\bfetch\s*\(/g) ?? []).length, f === 'local.ts' ? 1 : 0);
+  if (f === 'local.ts')
+    for (const word of [
+      "redirect: 'error'",
+      "credentials: 'omit'",
+      "referrerPolicy: 'no-referrer'",
+      '/_capacitor_file_/',
+    ])
+      assert.ok(source.includes(word), word);
+}
 assert.doesNotMatch(js, /\b(?:require|import)\(["'](?!obsidian["'])/);
 assert.doesNotMatch(js, /\.innerHTML\s*=|\.outerHTML\s*=|\.insertAdjacentHTML\s*\(/);
 const dir = 'dist/' + manifest.id;

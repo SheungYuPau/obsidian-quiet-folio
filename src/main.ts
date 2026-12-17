@@ -3,6 +3,7 @@ import {
   FuzzySuggestModal,
   Modal,
   Notice,
+  Platform,
   Plugin,
   setIcon,
   TFile,
@@ -16,7 +17,10 @@ import {
   canChoose,
   check,
   ext,
-  inputLimit,
+  bufferLimit,
+  LIMIT,
+  loadGuard,
+  strict,
   join,
   kind,
   parent,
@@ -25,7 +29,21 @@ import {
   size,
   textExtensions,
 } from './safety';
-import { capture, copyPath, extract, readImage, saveCopy, saveOriginal, type Snapshot } from './store';
+import {
+  capture,
+  copyPath,
+  extract,
+  readImage,
+  saveCopy,
+  saveOriginal,
+  fileStamp,
+  verifyStamp,
+  type FileStamp,
+  type Snapshot,
+} from './store';
+import { localResource, pickedFile, TransportError, type LocalBytes } from './local';
+import { TextPages, type TextPage } from './pages';
+import { pager } from './pager';
 import { editedText, readText, type Plain } from './text';
 
 const VIEW = 'quiet-folio-view';
@@ -190,7 +208,9 @@ export default class Folio extends Plugin {
 class Reader extends FileView {
   private controller = new AbortController();
   private page = new AbortController();
-  private snap?: Snapshot;
+  private snap?: Pick<Snapshot, 'file' | 'path'>;
+  private segment?: AbortController;
+  private stream?: LocalBytes;
   private actionBar!: HTMLElement;
   private heading!: HTMLElement;
   private message!: HTMLElement;
@@ -235,13 +255,21 @@ class Reader extends FileView {
   }
   private markStale() {
     this.stale = true;
+    this.stopReading();
     this.status(
       '文件已在外部更改、移动或删除。' +
         (this.editing ? '请先复制草稿，再取消编辑并重新读取。' : '请重新读取。'),
       true,
     );
   }
+  private stopReading() {
+    this.segment?.abort();
+    this.segment = undefined;
+    this.stream?.close();
+    this.stream = undefined;
+  }
   private clearView() {
+    this.stopReading();
     this.page.abort();
     this.controller.abort();
     if (this.draft && this.plugin.drafts.has(this.draft))
@@ -275,6 +303,15 @@ class Reader extends FileView {
     this.foot = node(host, 'div', 'qf-foot');
     this.heading.textContent = '读取中…';
     try {
+      const info = await fileStamp(this.app.vault, file);
+      if (signal.aborted) return;
+      const format = kind(info.path);
+      if ((format === 'text' || format === 'html') && info.size > LIMIT.pageAfter) {
+        this.snap = info;
+        await this.openPages(info);
+        return;
+      }
+      loadGuard(info.path, info.size);
       const s = await capture(this.app.vault, file);
       if (signal.aborted) return;
       this.snap = s;
@@ -330,6 +367,250 @@ class Reader extends FileView {
       'rotate-cw',
     );
   }
+  private picking(info: FileStamp) {
+    if (this.actionBar.querySelector('[data-local-file]')) return;
+    const input = node(this.actionBar, 'input');
+    input.type = 'file';
+    input.hidden = true;
+    input.setAttribute('aria-label', '选择同名、同大小的本地文本');
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file || this.stale || this.controller.signal.aborted || this.snap !== info) return;
+      if (file.name !== base(info.path) || file.size !== info.size) {
+        this.status('名称或大小不一致，请重新选取同一份本地文件。', true);
+        return;
+      }
+      void this.openPages(info, file);
+    });
+    const choose = button(
+      this.actionBar,
+      '选择本地原文件',
+      () => {
+        if (!this.stale) input.click();
+      },
+      true,
+    );
+    choose.dataset.localFile = '1';
+  }
+  private async openPages(info: FileStamp, picked?: File, forceGB = false) {
+    if (this.stale || this.controller.signal.aborted || this.snap !== info) return;
+    this.stopReading();
+    const job = (this.segment = new AbortController()),
+      signal = job.signal;
+    this.frame('准备分段阅读', size(info.size) + ' · 只读');
+    this.refresh();
+    button(this.actionBar, '关闭', () => this.leaf.detach());
+    this.status('正在读取第一页…');
+    const html = kind(info.path) === 'html';
+    const vault = this.app.vault;
+    try {
+      let source: LocalBytes;
+      if (picked) source = pickedFile(picked, info.path, info.size);
+      else {
+        const { origin, protocol } = this.contentEl.ownerDocument.location;
+        try {
+          source = localResource(vault.getResourcePath(info.file), info.path, info.size, {
+            origin,
+            protocol,
+            isAndroidApp: Platform.isAndroidApp,
+            isDesktopApp: Platform.isDesktopApp,
+          });
+        } catch {
+          throw new TransportError();
+        }
+      }
+      this.stream = source;
+      const book = new TextPages(source, forceGB);
+      const verify = async () => {
+        try {
+          await verifyStamp(vault, info);
+        } catch (e) {
+          if (!signal.aborted) this.markStale();
+          throw e;
+        }
+        check(!signal.aborted, '操作已取消。');
+      };
+      const read = async (index: number) => {
+        await verify();
+        const part = await book.get(index, signal);
+        await verify();
+        return part;
+      };
+      const first = await read(0);
+      if (signal.aborted) return;
+      const encoding = book.encoding!;
+      const label = [size(info.size), encoding, source.transport].join(' · ');
+      const goSource = () => {
+        if (signal.aborted) return;
+        this.frame(html ? 'HTML 源码 · 分段只读' : '文本 · 分段阅读', label);
+        const pageSignal = this.page.signal;
+        let visible = first,
+          locking = false;
+        const mayEdit = !picked && !html && info.size <= LIMIT.textEdit && encoding !== 'GB18030?';
+        const note = () => {
+          if (picked) return '系统所选文件的只读快照。仅核对名称与大小，无法确认路径。';
+          if (html) return '完整源码可逐页读到末尾。超过 1 MiB，已停用完整排版与编辑。';
+          if (encoding === 'GB18030?') return 'GB18030 试读，编码未确认。按顺序定位，远距离跳页可能较慢。';
+          return (
+            (source.transport === '本地顺序流' ? '远距离跳页可能较慢，可选择本地原文件。' : '') +
+            (mayEdit
+              ? '每次显示一页。编辑前会重新读取并校验全文。'
+              : '可逐页读到末尾。超过 2 MiB，仅供阅读。编辑请先另做较小副本。')
+          );
+        };
+        const allow = () => !signal.aborted && !this.stale && !locking;
+        const busy = pager(this.foot, this.main, {
+          total: book.total,
+          first,
+          signal: pageSignal,
+          allowed: allow,
+          move: read,
+          progress: (s) => this.status(s),
+          done: (part) => {
+            visible = part;
+            this.status(note() + (part.index === book.total - 1 ? ' 已到末页。' : ''));
+          },
+          error: (e) => {
+            if (!allow()) return;
+            this.status(reason(e) + ' 当前仍显示第 ' + (visible.index + 1) + ' 页。', true);
+            if (e instanceof TransportError) this.picking(info);
+            else if (
+              encoding === 'UTF-8' &&
+              !this.actionBar.querySelector('[data-legacy]') &&
+              /编码/.test(reason(e))
+            ) {
+              const gb = button(this.actionBar, '按 GB18030 试读', () =>
+                this.openPages(info, picked, true),
+              );
+              gb.dataset.legacy = '1';
+            }
+          },
+        });
+        if (mayEdit)
+          button(
+            this.actionBar,
+            '编辑',
+            async () => {
+              if (!allow() || busy() || pageSignal.aborted) return;
+              locking = true;
+              this.status('正在重新读取全文，核对编码和文件版本…');
+              try {
+                await verify();
+                const s = await capture(vault, info.file);
+                await verify();
+                if (pageSignal.aborted) return;
+                check(
+                  s.path === info.path && s.mtime === info.mtime && s.bytes.length === info.size,
+                  '文件已在外部更改，请重新读取。',
+                );
+                const full = readText(s.bytes);
+                check(
+                  !full.readOnly && full.encoding === encoding,
+                  full.readOnly ?? '文件编码发生了变化，请重新读取。',
+                );
+                for (const page of [first, visible]) {
+                  check(
+                    strict(
+                      s.bytes.subarray(page.start, page.end),
+                      encoding === 'UTF-8 BOM' ? 'utf-8' : encoding,
+                    ) === page.text,
+                    '预览内容与磁盘不一致，请重新读取。',
+                  );
+                }
+                this.edit(s, full.editor, () => this.plain(s, full), full);
+                if (this.editing) {
+                  this.stopReading();
+                  this.snap = s;
+                }
+              } catch (e) {
+                if (!signal.aborted && !pageSignal.aborted) this.status('未进入编辑。' + reason(e), true);
+              } finally {
+                locking = false;
+              }
+            },
+            true,
+            'pencil',
+          );
+        if (html)
+          button(this.actionBar, '预览开头', () => {
+            if (allow() && !busy()) snippet();
+          });
+        if (source.transport === '本地顺序流') this.picking(info);
+        this.refresh();
+        button(this.actionBar, '关闭', () => this.leaf.detach());
+      };
+      const snippet = () => {
+        if (signal.aborted) return;
+        this.frame('HTML · 开头预览', label);
+        button(this.actionBar, '查看完整源码', goSource, true);
+        this.refresh();
+        button(this.actionBar, '关闭', () => this.leaf.detach());
+        this.status(
+          '大于 1 MiB，只排版文件开头约 64 KB，正文可能不完整。完整源码可分页阅读，不可编辑。' +
+            (picked ? ' 当前为系统选取的只读快照。' : ''),
+        );
+        const article = node(this.main, 'article', 'qf-article');
+        try {
+          void renderArticle(
+            article,
+            first.text,
+            info.path,
+            vault.configDir,
+            (p, max) =>
+              picked ? Promise.reject(new Error('无法确认所选文件的相对路径')) : readImage(vault, p, max),
+            this.page.signal,
+            (count, show) => this.articlePages(count, show),
+          );
+          if (!article.textContent?.trim() && !article.querySelector('img'))
+            node(article, 'p', 'qf-empty', '文件开头没有可显示的正文，请点“查看完整源码”。');
+        } catch {
+          node(article, 'p', 'qf-empty', '开头结构过于复杂，请点“查看完整源码”。');
+        }
+      };
+      if (html) snippet();
+      else goSource();
+    } catch (e) {
+      if (signal.aborted) return;
+      this.stream?.close();
+      this.stream = undefined;
+      if (e instanceof TransportError && !picked) {
+        let message = e.message;
+        // Small editable texts can still use the existing checked whole-file
+        // path if a WebView has no local resource reader.
+        if (!html && info.size <= LIMIT.textEdit) {
+          try {
+            const s = await capture(vault, info.file);
+            if (signal.aborted) return;
+            const t = readText(s.bytes);
+            this.snap = s;
+            this.plain(s, t);
+            return;
+          } catch (failure) {
+            if (signal.aborted) return;
+            message += ' 整体读取未通过检查。' + reason(failure);
+          }
+        }
+        this.frame('选择文件后分段阅读', size(info.size) + ' · 只读');
+        this.status(message);
+        node(
+          this.main,
+          'p',
+          'qf-summary',
+          '请在系统文件选择器中选取本地的“' +
+            base(info.path) +
+            '”。插件只核对名称和大小，无法确认完整路径。仅按页读取所选版本，绝不会写回。',
+        );
+        this.picking(info);
+      } else {
+        this.frame('无法打开', '未改动原文件');
+        this.status(reason(e), true);
+        if (picked) this.picking(info);
+      }
+      this.refresh();
+      button(this.actionBar, '关闭', () => this.leaf.detach());
+    }
+  }
   private source(text: string) {
     const pre = node(this.main, 'pre', 'qf-raw');
     if (!text) {
@@ -360,6 +641,23 @@ class Reader extends FileView {
       this.main.scrollTop = 0;
     };
     show(0);
+  }
+  private articlePages(count: number, show: (page: number) => void) {
+    this.foot.replaceChildren();
+    let index = 0;
+    const prev = button(this.foot, '上一页', () => move(index - 1));
+    const label = node(this.foot, 'span', 'qf-meta');
+    const next = button(this.foot, '下一页', () => move(index + 1));
+    const move = (n: number) => {
+      if (n < 0 || n >= count) return;
+      index = n;
+      show(n);
+      this.main.scrollTop = 0;
+      prev.disabled = n === 0;
+      next.disabled = n === count - 1;
+      label.textContent = '离线排版 · ' + (n + 1) + ' / ' + count;
+    };
+    move(0);
   }
   private plain(s: Snapshot, t: Plain, source = false) {
     const html = kind(s.path) === 'html';
@@ -393,6 +691,7 @@ class Reader extends FileView {
           this.app.vault.configDir,
           (p, max) => readImage(this.app.vault, p, max),
           this.page.signal,
+          (count, show) => this.articlePages(count, show),
         );
         if (!article.textContent?.trim() && !article.querySelector('img'))
           node(article, 'p', 'qf-empty', '没有可显示的正文，可切换到源码。');
@@ -482,7 +781,7 @@ class Reader extends FileView {
         if (copy) {
           check(!/[/\\]/.test(filename.value), '请输入文件名，不含目录。');
           const path = join(parent(s.path), filename.value);
-          const bytes = plain ? editedText(plain, value, inputLimit(s.path)) : buildDoc!(value);
+          const bytes = plain ? editedText(plain, value, bufferLimit(s.path)) : buildDoc!(value);
           await saveCopy(this.app.vault, s, path, bytes, signal);
           note = '已另存 ' + path + '。原件未修改。';
         } else {

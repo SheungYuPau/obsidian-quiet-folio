@@ -70,8 +70,8 @@ test('UTF-8 BOM, UTF-16 LE/BE BOM and CRLF round-trip', () => {
 });
 test('full-size dense and mixed line endings survive edits across buffer boundaries', () => {
   for (const raw of [
-    '\n'.repeat(LIMIT.text - 1) + 'X',
-    '\r\n'.repeat(LIMIT.text / 2 - 1) + 'X',
+    '\n'.repeat(LIMIT.textEdit - 1) + 'X',
+    '\r\n'.repeat(LIMIT.textEdit / 2 - 1) + 'X',
     '\r\n\rX\n'.repeat(300000),
     '春'.repeat(4095) + '🌱\rX\n🍃\r\n',
   ]) {
@@ -109,7 +109,7 @@ test('reject binary, unknown or misleading encoding, oversized and mixed-EOL rec
     read('unknown.bintext'),
     new Uint8Array([0xff]),
     new Uint8Array([0xff, 0xfe, 0x23]),
-    new Uint8Array(LIMIT.text + 1),
+    new Uint8Array(LIMIT.textEdit + 1),
     utf8.encode('%PDF-1.7'),
   ])
     assert.throws(() => readText(b));

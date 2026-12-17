@@ -21,6 +21,14 @@ assert.ok(registered.every((e) => api.canChoose('x.' + e) && api.kind('x.' + e) 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 assert.equal(pkg.version, manifest.version);
 assert.equal(pkg.name, manifest.id);
+assert.equal(manifest.isDesktopOnly, false);
+const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+assert.equal(lock.version, manifest.version);
+assert.equal(lock.packages[''].version, manifest.version);
+assert.equal(JSON.parse(fs.readFileSync('versions.json', 'utf8'))['1.0.0'], '1.8.0');
+assert.ok(fs.readFileSync('CHANGELOG.md', 'utf8').includes('## ' + manifest.version));
+assert.equal(LIMIT.pageAfter, LIMIT.html);
+assert.ok(LIMIT.textEdit >= LIMIT.pageAfter);
 assert.equal(
   JSON.parse(fs.readFileSync('versions.json', 'utf8'))[manifest.version],
   manifest.minAppVersion,
@@ -39,12 +47,29 @@ const contract = {
   minAppVersion: manifest.minAppVersion,
   defaults: {
     open: 'read-only',
-    network: false,
+    externalNetwork: false,
+    localRead: 'host-generated-local-resource-or-user-selected-file',
     overwriteExistingExtraction: false,
     docx: 'copy-only',
     nativeViewsClaimed: false,
   },
-  limits: LIMIT,
+  limits: { ...LIMIT, textReadTotalBytes: null },
+  pagedReading: {
+    appliesAboveBytes: LIMIT.pageAfter,
+    sourcePageBytes: LIMIT.pageBytes,
+    maxSliceBytes: LIMIT.pageBytes + 8,
+    routes: [
+      'local-range',
+      'local-sequential-stream',
+      'checked-small-text-buffer',
+      'read-only-file-picker',
+    ],
+    navigation: ['previous', 'next', 'jump'],
+    text: 'until-eof-subject-to-readable-local-source-and-decoding',
+    html: 'inert-opening-excerpt-and-full-paged-source',
+    editRequires: 'fresh-complete-validated-vault-snapshot',
+    pickerCanWrite: false,
+  },
   extensions: {
     plain: textExtensions,
     html: htmlExtensions,
@@ -55,11 +80,11 @@ const contract = {
   formats: [
     [
       'text',
-      'source',
+      'source-without-total-size-ceiling',
       'utf8-original-with-backup-or-copy / utf16-bom-copy / tentative-gb18030-read-only',
       'none',
     ],
-    ['html', 'inert-article-or-source', 'source-same-as-text', 'none'],
+    ['html', 'inert-article-or-excerpt-with-paged-source', 'source-within-html-budget', 'none'],
     ['docx', 'body-and-table-text', 'single-simple-paragraph-into-copy', 'none'],
     ['zip', 'listing', 'none', 'stored / deflate'],
     ['tar / tgz / tar.gz / gz', 'listing', 'none', 'regular-files-and-directories'],
@@ -67,9 +92,10 @@ const contract = {
     ['7z', 'listing', 'none', 'limited-worker-wasm'],
   ].map(([group, read, write, extract]) => ({ group, read, write, extract })),
   platforms: [
+    { name: 'Android / phone', state: 'unverified' },
     { name: 'Android / HONOR Pad 9', state: 'unverified' },
     { name: 'Windows', state: 'unverified' },
-    { name: 'Linux / Obsidian 1.15.1', state: 'blocked-before-plugin-load' },
+    { name: 'Linux / Obsidian 1.15.1', state: 'prior-launch-blocked' },
     { name: 'Chromium 156', state: 'simulated-host-touch' },
     { name: 'Node.js 24', state: 'simulated-host-disk' },
   ],
@@ -85,7 +111,10 @@ else
   );
 const meanings = {
   unverified: ['No native run', '实机未验证'],
-  'blocked-before-plugin-load': ['Launch blocked before plugin load', '启动受限，未加载插件'],
+  'prior-launch-blocked': [
+    'Previous launch blocked before plugin load. No 1.1.0 run',
+    '此前未能启动，1.1.0 未验证',
+  ],
   'simulated-host-touch': ['Touch viewport with an API test double', '触控视口与模拟宿主'],
   'simulated-host-disk': ['API test double with temporary disk files', '模拟宿主与临时磁盘文件'],
 };

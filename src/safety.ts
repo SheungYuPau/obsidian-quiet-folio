@@ -1,6 +1,8 @@
 export const MiB = 1024 * 1024;
 export const LIMIT = {
-  text: 2 * MiB,
+  pageAfter: MiB,
+  pageBytes: 64000,
+  textEdit: 2 * MiB,
   html: MiB,
   archive: 20 * MiB,
   docx: 12 * MiB,
@@ -28,6 +30,7 @@ export function reason(e: unknown) {
 }
 export function size(n: number): string {
   if (n < 1024) return n + ' B';
+  if (n >= MiB * 1024) return (n / (MiB * 1024)).toFixed(2) + ' GiB';
   return n < MiB ? (n / 1024).toFixed(1) + ' KiB' : (n / MiB).toFixed(1) + ' MiB';
 }
 export const utf8 = new TextEncoder();
@@ -88,7 +91,8 @@ export function kind(path: string) {
     return 'unsupported';
   return 'text';
 }
-export function inputLimit(path: string) {
+// Applies to a whole-buffer operation. Paged text has no total byte ceiling.
+export function bufferLimit(path: string) {
   const k = kind(path);
   return k === 'docx'
     ? LIMIT.docx
@@ -98,7 +102,27 @@ export function inputLimit(path: string) {
         : LIMIT.archive
       : k === 'html'
         ? LIMIT.html
-        : LIMIT.text;
+        : LIMIT.textEdit;
+}
+export function loadGuard(path: string, n: number) {
+  check(Number.isSafeInteger(n) && n >= 0, '无法确认文件大小，请检查本地文件权限并重新打开。');
+  const limit = bufferLimit(path);
+  if (n <= limit) return;
+  const label =
+    kind(path) === 'docx'
+      ? 'DOCX'
+      : kind(path) === 'archive'
+        ? ext(path).toUpperCase()
+        : kind(path) === 'html'
+          ? 'HTML 排版和编辑'
+          : '文本编辑';
+  const help =
+    kind(path) === 'docx'
+      ? '为控制文档解析内存，请用本地 Office 精简图片后另存副本。'
+      : kind(path) === 'archive'
+        ? '为防止解压耗尽内存，请用可信的本地工具重新打成较小的独立归档。'
+        : '仍可分段阅读。如需修改，请先另做较小的文本副本。';
+  throw new Error(label + '上限为 ' + size(limit) + '，文件有 ' + n.toLocaleString() + ' 字节。' + help);
 }
 export function guardLength(n: number, limit: number) {
   check(

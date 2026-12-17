@@ -11,7 +11,7 @@ const input = path.join(work, 'input');
 execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['tests/fixtures.py', input], {
   stdio: 'inherit',
 });
-const files = ['tests/core.test.ts', 'tests/entry.test.ts'];
+const files = ['tests/core.test.ts', 'tests/entry.test.ts', 'tests/pages.test.ts'];
 const tests = files.map((f) => path.join(work, path.basename(f, '.ts') + '.cjs'));
 await build({
   entryPoints: files,

@@ -205,18 +205,18 @@ with sync_playwright() as pw:
       const enc=new TextEncoder();
       for(let i=0;i<10000;i++)h.create('note-'+i+'.log',enc.encode('x'));
       h.create('limit.txt',enc.encode('x'.repeat(2*1024*1024)));
-      h.create('over.txt',new Uint8Array(2*1024*1024+1));
+      h.create('over.rar',new Uint8Array(12*1024*1024+1));
       h.create('over.zip',new Uint8Array(20*1024*1024+1));
       h.create('over.docx',new Uint8Array(12*1024*1024+1));
-      h.create('over.html',new Uint8Array(1024*1024+1));
+      h.create('over.7z',new Uint8Array(12*1024*1024+1));
     }""")
     cdp=context.new_cdp_session(p)
     cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
-    for name in ['over.txt','over.zip','over.docx','over.html']:
+    for name in ['over.rar','over.zip','over.docx','over.7z']:
         before=p.evaluate('h.reads.length')
         open_doc(p,name)
         status(p,'上限')
-        if name=='over.txt':
+        if name=='over.zip':
             screen(p,'oversize-guard')
         error=p.locator('.qf-alert').inner_text()
         assert p.evaluate('h.reads.length')==before

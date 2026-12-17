@@ -96,6 +96,7 @@ export function renderArticle(
   config: string,
   read: ImageReader,
   signal: AbortSignal,
+  paginate?: (count: number, show: (page: number) => void) => void,
 ) {
   check(
     source.length <= LIMIT.html && (source.match(/</g)?.length ?? 0) <= 20000,
@@ -105,11 +106,40 @@ export function renderArticle(
   const doc = container.ownerDocument,
     fragment = doc.createDocumentFragment();
   const tasks: { slot: HTMLElement; src: string; alt: string }[] = [];
-  let count = 0;
-  function visit(node: Node, host: HTMLElement | DocumentFragment, depth: number) {
+  // Keep long articles from forcing a single uninterruptible browser layout.
+  // Start the new page with the same inert ancestor chain. Only the current
+  // page is attached, and inactive pages retain their image placeholder nodes.
+  const pages = [fragment],
+    parents: (HTMLElement | DocumentFragment)[] = [fragment];
+  let count = 0,
+    units = 0,
+    nodes = 0;
+  const next = () => {
+    const page = doc.createDocumentFragment();
+    pages.push(page);
+    parents[0] = page;
+    for (let i = 1; i < parents.length; i++) {
+      const child = parents[i].cloneNode(false) as HTMLElement;
+      parents[i - 1].appendChild(child);
+      parents[i] = child;
+    }
+    units = nodes = 0;
+  };
+  function visit(node: Node, depth: number) {
     check(++count <= 24000 && depth <= 96, 'HTML 层级或元素过多，请查看源码。');
+    if (nodes >= 2000 || units >= 16000) next();
+    ++nodes;
+    const host = parents[parents.length - 1];
     if ('value' in node && node.nodeName === '#text') {
-      host.appendChild(doc.createTextNode(node.value));
+      let offset = 0;
+      while (offset < node.value.length) {
+        let end = Math.min(node.value.length, offset + 16000 - units);
+        if (end < node.value.length && /[\udc00-\udfff]/.test(node.value[end])) ++end;
+        parents[parents.length - 1].appendChild(doc.createTextNode(node.value.slice(offset, end)));
+        units += end - offset;
+        offset = end;
+        if (offset < node.value.length) next();
+      }
       return;
     }
     if (!('tagName' in node) || node.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
@@ -126,6 +156,7 @@ export function renderArticle(
         alt = attr('alt').slice(0, 180);
       slot.className = 'qf-image-note';
       slot.textContent = '〔' + (alt || '插图') + ' · 已省略〕';
+      units += slot.textContent.length;
       host.appendChild(slot);
       if (tasks.length < 32) tasks.push({ slot, src: attr('src'), alt });
       return;
@@ -146,10 +177,22 @@ export function renderArticle(
       target = doc.createElement(tag === 'summary' ? 'strong' : 'section');
       host.appendChild(target);
     }
-    for (const child of node.childNodes) visit(child, target, depth + 1);
+    if (target !== host) parents.push(target);
+    for (const child of node.childNodes) visit(child, depth + 1);
+    if (target !== host) parents.pop();
   }
-  for (const child of tree.childNodes) visit(child, fragment, 0);
-  container.replaceChildren(fragment);
+  for (const child of tree.childNodes) visit(child, 0);
+  if (paginate && pages.length > 1) {
+    let current = -1;
+    const show = (index: number) => {
+      if (signal.aborted || index === current || index < 0 || index >= pages.length) return;
+      if (current >= 0) while (container.firstChild) pages[current].appendChild(container.firstChild);
+      container.replaceChildren(pages[index]);
+      current = index;
+    };
+    show(0);
+    paginate(pages.length, show);
+  } else container.replaceChildren(...pages);
   const urls = new Set<string>();
   signal.addEventListener(
     'abort',

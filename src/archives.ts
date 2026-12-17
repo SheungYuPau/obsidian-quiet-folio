@@ -2,7 +2,7 @@ import {
   check,
   ext,
   guardLength,
-  inputLimit,
+  bufferLimit,
   inspectEntries,
   LIMIT,
   safePath,
@@ -74,7 +74,7 @@ export async function openArchive(
   signal?: AbortSignal,
   decoder = workerDecode,
 ): Promise<Archive> {
-  guardLength(data.length, inputLimit(path));
+  guardLength(data.length, bufferLimit(path));
   const format = ext(path);
   if (format === 'zip') {
     const zip = new Zip(data);

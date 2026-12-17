@@ -127,6 +127,7 @@ export function host(
     getFolderByPath: (p: string) => (paths.get(p) instanceof TFolder ? (paths.get(p) as TFolder) : null),
     getAbstractFileByPath: (p: string) => paths.get(p) ?? null,
     getRoot: () => root,
+    getResourcePath: (file: TFile) => hooks.resource?.(file) ?? '',
     getFiles: () => [...paths.values()].filter((f) => f instanceof TFile),
     async read(file: TFile) {
       return new TextDecoder('utf-8', { ignoreBOM: true }).decode(read(file.path));
@@ -296,7 +297,8 @@ export function host(
     svg.appendChild(outline);
     el.appendChild(svg);
   }
-  const api = { FileView, Plugin, Notice, TFile, TFolder, Modal, FuzzySuggestModal, setIcon };
+  const Platform = { isAndroidApp: false, isDesktopApp: false };
+  const api = { FileView, Plugin, Notice, TFile, TFolder, Modal, FuzzySuggestModal, setIcon, Platform };
   let plugin: any;
   function mount(PluginClass: any) {
     plugin = new PluginClass();

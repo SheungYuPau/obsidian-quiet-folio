@@ -1,4 +1,4 @@
-Quiet Folio 1.0.0 — third-party software notices
+Quiet Folio 1.1.0 — third-party software notices
 
 The plugin code is MIT licensed. Third-party components retain their own terms.
 Obsidian is an external host, not bundled. The reference plugins are not included.

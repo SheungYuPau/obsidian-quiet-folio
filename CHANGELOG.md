@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 · Pre-release candidate
+
+- Remove the 2 MiB read ceiling for plain text. Above 1 MiB, read one page at a time, with previous, next and jump controls. The current page stays in view on decoding failure.
+- Use only a host-provided local resource or an explicitly selected file. When a local stream is unavailable, an editable text up to 2 MiB can use the existing bounded read. The system file picker is always read-only.
+- Require a fresh complete snapshot before editing from a page. Keep the 2 MiB editing budget, byte checks, backups and conflict handling. Never save just the visible page.
+- Split dense HTML layouts. Above 1 MiB, show a labelled static opening excerpt and offer the full paged source read-only. Keep DOCX, archive and extraction safety limits.
+- Add boundary, transport, sparse-offset, touch, cancellation, backup and external-change regressions. The plugin ID and minimum host version are unchanged. Android and Windows still require native acceptance.
+
 ## 1.0.0
 
 Initial manual-install build, with Simplified Chinese controls and English and Chinese documentation.
