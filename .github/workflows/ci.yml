@@ -1,0 +1,33 @@
+name: Test and verify local package
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install pinned dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check types, source formatting and documentation
+        run: |
+          npm run check
+          npm run format:check
+          node scripts/contract.mjs
+      - name: Build and run offline tests
+        run: |
+          npm run build
+          npm test
+      - name: Create and verify installation ZIP
+        run: |
+          npm run package
+          npm run verify
+          node scripts/smoke-install.mjs

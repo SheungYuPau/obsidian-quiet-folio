@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>简阅 · 合成样本</title>
+<style>
+:root {
+  --background-primary:#fff; --background-secondary:#f3f5f7;
+  --background-modifier-active-hover:#e4f1ee; --background-modifier-hover:#f5f6f7;
+  --background-modifier-border:#dce1e1; --text-normal:#213233;
+  --text-muted:#5a696a; --text-error:#aa351f; --interactive-accent:#146f65;
+  --font-interface:system-ui,sans-serif; --font-monospace:monospace; --font-text:system-ui,sans-serif; --font-text-size:17px;
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--text-normal); font-family:var(--font-interface); background:#fff }
+#frame { height:100dvh; display:flex; flex-direction:column }
+#banner { display:flex; background:#f3f5f7; align-items:center; gap:16px; justify-content:space-between; padding:10px 20px; border-bottom:1px solid var(--background-modifier-border); font-size:13px; color:var(--text-muted) }
+#banner strong { color:var(--text-normal); font-size:15px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#banner span { white-space:nowrap }
+#surface { flex:1; min-height:0 }
+.workspace-leaf-content,.view-content { height:100%; min-width:0 }
+button,input { font:inherit }
+button,input[type=text] { color:inherit; background:var(--background-primary); border:1px solid #cad3d3; border-radius:7px; padding:7px 10px }
+input { accent-color:var(--interactive-accent) }
+button.mod-cta { background:var(--interactive-accent); border-color:var(--interactive-accent); color:white }
+button { cursor:pointer }
+</style></head>
+<body><div id="frame"><div id="banner"><strong id="filename">简阅</strong><span>简阅 · 浏览器模拟宿主</span></div><div id="surface"></div></div></body></html>

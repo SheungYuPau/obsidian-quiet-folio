@@ -1,0 +1,31 @@
+{
+  "dependencies": {
+    "pako": "3.0.3",
+    "parse5": "8.1.1",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.27.4",
+    "jsdom": "28.1.0",
+    "obsidian": "1.12.3",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
+  },
+  "name": "quiet-folio",
+  "version": "1.0.0",
+  "description": "Offline text, HTML, DOCX and archive tools for Obsidian",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test.mjs",
+    "package": "node scripts/package.mjs",
+    "verify": "node scripts/package.mjs --verify",
+    "format:check": "prettier --check src/ tests/*.ts scripts/*.mjs"
+  },
+  "private": true
+}

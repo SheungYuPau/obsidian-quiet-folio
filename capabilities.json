@@ -1,0 +1,191 @@
+{
+  "id": "quiet-folio",
+  "version": "1.0.0",
+  "minAppVersion": "1.8.0",
+  "defaults": {
+    "open": "read-only",
+    "network": false,
+    "overwriteExistingExtraction": false,
+    "docx": "copy-only",
+    "nativeViewsClaimed": false
+  },
+  "limits": {
+    "text": 2097152,
+    "html": 1048576,
+    "archive": 20971520,
+    "docx": 12582912,
+    "xml": 4194304,
+    "entry": 16777216,
+    "total": 50331648,
+    "count": 512,
+    "ratio": 300,
+    "image": 3145728,
+    "images": 10485760,
+    "pixels": 12000000,
+    "path": 215,
+    "layers": 18,
+    "dirs": 512,
+    "extra": 12582912,
+    "extraTotal": 29360128,
+    "extraEntry": 12582912
+  },
+  "extensions": {
+    "plain": [
+      "txt",
+      "text",
+      "json",
+      "jsonl",
+      "ndjson",
+      "jsonc",
+      "json5",
+      "yaml",
+      "yml",
+      "csv",
+      "tsv",
+      "xml",
+      "xsd",
+      "xsl",
+      "toml",
+      "ini",
+      "cfg",
+      "conf",
+      "config",
+      "log",
+      "properties",
+      "env",
+      "sql",
+      "rst",
+      "tex",
+      "css",
+      "scss",
+      "sass",
+      "less",
+      "js",
+      "cjs",
+      "mjs",
+      "jsx",
+      "ts",
+      "tsx",
+      "py",
+      "pyw",
+      "rb",
+      "php",
+      "lua",
+      "go",
+      "rs",
+      "java",
+      "kt",
+      "kts",
+      "swift",
+      "scala",
+      "c",
+      "cpp",
+      "cc",
+      "cxx",
+      "h",
+      "hpp",
+      "cs",
+      "sh",
+      "zsh",
+      "bash",
+      "bat",
+      "cmd",
+      "ps1",
+      "r",
+      "dart",
+      "vue",
+      "svelte",
+      "graphql",
+      "gradle",
+      "diff",
+      "patch",
+      "mdx",
+      "ndtxt",
+      "adoc",
+      "srt",
+      "vtt"
+    ],
+    "html": [
+      "html",
+      "htm"
+    ],
+    "archive": [
+      "zip",
+      "tar",
+      "tgz",
+      "gz",
+      "rar",
+      "7z"
+    ],
+    "office": [
+      "docx"
+    ],
+    "unknown": "explicit-command-or-file-menu"
+  },
+  "formats": [
+    {
+      "group": "text",
+      "read": "source",
+      "write": "utf8-original-with-backup-or-copy / utf16-bom-copy / tentative-gb18030-read-only",
+      "extract": "none"
+    },
+    {
+      "group": "html",
+      "read": "inert-article-or-source",
+      "write": "source-same-as-text",
+      "extract": "none"
+    },
+    {
+      "group": "docx",
+      "read": "body-and-table-text",
+      "write": "single-simple-paragraph-into-copy",
+      "extract": "none"
+    },
+    {
+      "group": "zip",
+      "read": "listing",
+      "write": "none",
+      "extract": "stored / deflate"
+    },
+    {
+      "group": "tar / tgz / tar.gz / gz",
+      "read": "listing",
+      "write": "none",
+      "extract": "regular-files-and-directories"
+    },
+    {
+      "group": "rar",
+      "read": "listing",
+      "write": "none",
+      "extract": "limited-rar4-rar5-crc32-worker-wasm"
+    },
+    {
+      "group": "7z",
+      "read": "listing",
+      "write": "none",
+      "extract": "limited-worker-wasm"
+    }
+  ],
+  "platforms": [
+    {
+      "name": "Android / HONOR Pad 9",
+      "state": "unverified"
+    },
+    {
+      "name": "Windows",
+      "state": "unverified"
+    },
+    {
+      "name": "Linux / Obsidian 1.15.1",
+      "state": "blocked-before-plugin-load"
+    },
+    {
+      "name": "Chromium 156",
+      "state": "simulated-host-touch"
+    },
+    {
+      "name": "Node.js 24",
+      "state": "simulated-host-disk"
+    }
+  ]
+}

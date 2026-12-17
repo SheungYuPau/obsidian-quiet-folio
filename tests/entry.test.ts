@@ -1,0 +1,447 @@
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { JSDOM } from 'jsdom';
+import { host } from './host';
+import { Office } from '../src/office';
+import { LIMIT, strict, utf8, textExtensions } from '../src/safety';
+
+const input = process.env.QF_INPUT!,
+  work = process.env.QF_RUN!;
+const bundle = fs.readFileSync('dist/quiet-folio/main.js', 'utf8');
+const sample = (name: string) => new Uint8Array(fs.readFileSync(path.join(input, name)));
+const wait = async (predicate: () => unknown, detail = 'expected UI state') => {
+  for (let i = 0; i < 100; i++) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw Error(detail);
+};
+function setup(t: TestContext, files: string[], extra: Record<string, Uint8Array> = {}) {
+  const dom = new JSDOM('<div id="surface"></div>');
+  const doc = dom.window.document,
+    root = fs.mkdtempSync(path.join(work, 'vault-'));
+  const target = (file: string) => {
+    const p = path.resolve(root, file);
+    assert.ok(p.startsWith(root + path.sep), 'sandboxed test directory');
+    return p;
+  };
+  const disk = {
+    read: (p: string) => new Uint8Array(fs.readFileSync(target(p))),
+    create: (p: string, b: Uint8Array) => fs.writeFileSync(target(p), b, { flag: 'wx' }),
+    write: (p: string, b: Uint8Array) => fs.writeFileSync(target(p), b),
+    mkdir: (p: string) => fs.mkdirSync(target(p)),
+    remove: (p: string) => fs.unlinkSync(target(p)),
+    rename: (p: string, d: string) => fs.renameSync(target(p), target(d)),
+  };
+  const initial = Object.fromEntries(files.map((f) => [f, sample(f)]));
+  const h = host(doc, { ...initial, ...extra }, disk);
+  const mod = { exports: {} as any };
+  Function(
+    'module',
+    'exports',
+    'require',
+    bundle,
+  )(mod, mod.exports, (name: string) => {
+    assert.equal(name, 'obsidian');
+    return h.api;
+  });
+  const PluginClass = mod.exports.default ?? mod.exports;
+  h.mount(PluginClass);
+  t.after(() => {
+    h.unmount();
+    dom.window.close();
+  });
+  const buttons = () => [...doc.querySelectorAll('button')];
+  const button = (text: string) => buttons().find((b) => b.textContent?.endsWith(text));
+  const click = (text: string) => {
+    const b = button(text);
+    assert.ok(b, 'missing action ' + text);
+    assert.ok(!b.disabled, 'disabled ' + text);
+    b.click();
+  };
+  const get = (s: string) => doc.querySelector(s) as HTMLElement;
+  const status = () => get('.qf-status')?.textContent || '';
+  const editor = () => doc.querySelector('.qf-editor') as HTMLTextAreaElement;
+  function edit(value: string) {
+    editor().value = value;
+    editor().dispatchEvent(new dom.window.Event('input'));
+  }
+  function select(name: string) {
+    const box = [...doc.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find(
+      (b) => b.getAttribute('aria-label') === name,
+    );
+    assert.ok(box);
+    box.click();
+  }
+  function assertSource(name: string) {
+    assert.deepEqual(disk.read(name), initial[name], name);
+  }
+  async function choose(name: string) {
+    await h.choose(name);
+    await wait(() => button('重新读取') || button('关闭'));
+  }
+  return {
+    ...h,
+    dom,
+    root,
+    doc,
+    get,
+    button,
+    click,
+    status,
+    editor,
+    edit,
+    select,
+    assertSource,
+    choose,
+    PluginClass,
+  };
+}
+
+test('build loads only obsidian; conflict skips, command and file menu open, unload/re-enable restores mock registry', async (t) => {
+  const h = setup(t, ['rows.txt', 'native.md', 'novel.xyznote', 'travel.zip', 'coast.png']);
+  assert.equal(h.registry.get('txt'), 'existing-txt');
+  assert.equal(h.registry.get('md'), 'existing-md');
+  assert.equal(h.registry.get('png'), 'existing-png');
+  assert.equal(h.menu('native.md'), undefined);
+  assert.equal(h.menu('coast.png'), undefined);
+  assert.equal(h.registry.get('xyznote'), undefined);
+  await h.choose('rows.txt');
+  assert.match(h.get('.qf-raw').textContent!, /你好/);
+  assert.equal(h.editor(), null);
+  h.workspace.detachLeavesOfType('quiet-folio-view');
+  h.menu('novel.xyznote')!();
+  await wait(() => !!h.get('.qf-raw'));
+  assert.match(h.get('.qf-raw').textContent!, /未注册/);
+  assert.equal(h.writes.length, 0);
+  h.unmount();
+  assert.equal(h.workspace.leaves.size, 0);
+  assert.equal(h.views.size, 0);
+  assert.equal(h.commands.size, 0);
+  assert.equal(h.registry.get('zip'), undefined);
+  assert.equal(h.registry.size, 4);
+  assert.equal(h.menu('novel.xyznote'), undefined);
+  h.mount(h.PluginClass);
+  await h.direct('travel.zip');
+  assert.equal(h.get('.qf-items').childElementCount, 5);
+  h.assertSource('native.md');
+  h.assertSource('travel.zip');
+});
+test('text preview, discard, explicit write with byte-identical sibling backup and no auto-save', async (t) => {
+  const h = setup(t, ['rows.txt']);
+  await h.choose('rows.txt');
+  assert.match(h.get('.qf-heading').textContent!, /UTF-8 BOM.*CRLF/);
+  h.click('编辑');
+  h.edit('取消');
+  h.click('取消');
+  h.click('放弃修改');
+  h.assertSource('rows.txt');
+  assert.equal(h.writes.length, 0);
+  h.click('编辑');
+  h.edit('你好\n清晨\n');
+  h.click('保存并备份');
+  await wait(() => h.status().includes('已保存'));
+  const backup = [...h.paths.keys()].find((f) => f.endsWith('.bak'))!;
+  assert.deepEqual(h.read(backup), sample('rows.txt'));
+  assert.equal(strict(h.read('rows.txt')), '\ufeff你好\r\n清晨\r\n');
+  assert.equal(h.writes.length, 2);
+  assert.equal(h.editor(), null);
+});
+test('backups are verified before committing and a failed backup prevents writing', async (t) => {
+  const h = setup(t, ['daily.log']);
+  await h.direct('daily.log');
+  h.click('编辑');
+  h.edit('one');
+  h.hooks.beforeCreate = () => {
+    throw Error('模拟空间不足');
+  };
+  h.click('保存并备份');
+  await wait(() => h.status().includes('空间不足'));
+  h.assertSource('daily.log');
+  assert.equal(h.writes.length, 0);
+  delete h.hooks.beforeCreate;
+  h.hooks.afterCreate = (p: string) => h.external(p, utf8.encode('changed'));
+  h.click('保存并备份');
+  await wait(() => h.status().includes('校验失败'));
+  h.assertSource('daily.log');
+  assert.equal(h.editor().value, 'one');
+});
+test('external same-length change, atomic callback race and stale editor preserve the newest file', async (t) => {
+  const h = setup(t, ['daily.log', 'config.json']);
+  let leaf = await h.direct('daily.log');
+  h.click('编辑');
+  h.edit('draft');
+  h.external('daily.log', utf8.encode('line 9\nline 2\n'), false);
+  h.click('保存并备份');
+  await wait(() => h.status().includes('外部更改'));
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.editor().value, 'draft');
+  leaf.detach();
+  h.commands.get('drafts')!();
+  assert.equal(h.doc.querySelector('textarea')?.value, 'draft');
+  h.doc.querySelector('.modal')!.remove();
+  await h.direct('config.json');
+  h.click('编辑');
+  h.edit('{"local":1}');
+  h.hooks.beforeProcess = (p: string) => h.external(p, utf8.encode('{"sync":1}'), false);
+  h.click('保存并备份');
+  await wait(() => h.status().includes('安全副本位于'));
+  assert.equal(strict(h.read('config.json')), '{"sync":1}');
+  assert.ok(!h.writes.some((x) => x.startsWith('process ')));
+});
+test('external rename retains draft; close/reopen and index leave no old path or duplicate file', async (t) => {
+  const h = setup(t, ['settings.yaml']);
+  const leaf = await h.direct('settings.yaml');
+  h.click('编辑');
+  h.edit('修改');
+  h.rename('settings.yaml', 'other.yaml');
+  h.click('保存并备份');
+  assert.match(h.status(), /外部更改/);
+  assert.equal(h.editor().value, '修改');
+  assert.equal(h.writes.length, 0);
+  leaf.detach();
+  assert.equal(h.vault.getFileByPath('settings.yaml'), null);
+  assert.deepEqual(
+    h.vault.getFiles().map((f) => f.path),
+    ['other.yaml'],
+  );
+  assert.deepEqual(fs.readdirSync(h.root), ['other.yaml']);
+  await h.direct('other.yaml');
+  assert.equal(h.doc.querySelectorAll('.qf-root').length, 1);
+  assert.deepEqual(h.read('other.yaml'), sample('settings.yaml'));
+});
+test('explicit HTML source edit and UTF-16 copy: preview makes no writes; companion image is unchanged', async (t) => {
+  const h = setup(t, ['walk.html', 'coast.png', 'utf16.txt']);
+  const leaf = await h.direct('walk.html');
+  await wait(() => h.get('.qf-article img'));
+  assert.equal(h.editor(), null);
+  assert.equal(h.get('iframe,script,form,link'), null);
+  assert.equal(h.writes.length, 0);
+  h.click('查看源码');
+  assert.match(h.get('.qf-raw').textContent!, /window.pageRan/);
+  h.click('编辑源码');
+  h.edit(h.editor().value.replace('湖岸', '堤岸'));
+  h.click('保存并备份');
+  await wait(() => h.status().includes('已保存'));
+  assert.equal(strict(h.read('walk.html')), strict(sample('walk.html')).replace('湖岸', '堤岸'));
+  h.assertSource('coast.png');
+  leaf.detach();
+  await h.choose('utf16.txt');
+  h.click('编辑');
+  assert.ok(!h.button('保存并备份'));
+  h.edit('副本\n');
+  h.click('另存副本');
+  await wait(() => h.status().includes('已另存'));
+  h.assertSource('utf16.txt');
+  assert.deepEqual(h.read('utf16 - 副本.txt'), new Uint8Array(Buffer.from('\ufeff副本\r\n', 'utf16le')));
+});
+test('DOCX button writes a separate verified copy, keeps original after success and filename collision', async (t) => {
+  const h = setup(t, ['coast.docx']);
+  await h.direct('coast.docx');
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.editor(), null);
+  h.click('编辑段落');
+  assert.equal(h.doc.querySelectorAll('.qf-row button').length, 3);
+  h.get('[aria-label="修改第 2 段"]').click();
+  h.edit('保留 <风> & 雨');
+  h.click('另存 DOCX 副本');
+  await wait(() => h.status().includes('已另存'));
+  h.assertSource('coast.docx');
+  const saved = h.read('coast - 副本.docx');
+  assert.equal(new Office(saved).rows[1].text, '保留 <风> & 雨');
+  h.click('编辑段落');
+  h.click('修改此段');
+  h.edit('不覆盖');
+  h.click('另存 DOCX 副本');
+  await wait(() => h.status().includes('已存在'));
+  assert.deepEqual(h.read('coast - 副本.docx'), saved);
+  h.assertSource('coast.docx');
+  assert.equal(h.writes.length, 1);
+});
+test('ZIP preview has no write, one selection and custom destination write only that file', async (t) => {
+  const h = setup(t, ['travel.zip']);
+  await h.direct('travel.zip');
+  assert.equal(h.writes.length, 0);
+  assert.equal((h.get('.qf-field input') as HTMLInputElement).value, 'travel');
+  assert.ok(h.button('解压所选')!.disabled);
+  h.select('资料/观测.txt');
+  assert.equal(h.writes.length, 0);
+  (h.get('.qf-field input') as HTMLInputElement).value = '收藏';
+  h.click('解压所选');
+  await wait(() => h.status().includes('已解压到'));
+  assert.deepEqual(fs.readdirSync(h.root).sort(), ['travel.zip', '收藏']);
+  assert.deepEqual(fs.readdirSync(h.root + '/收藏/资料'), ['观测.txt']);
+  assert.equal(strict(h.read('收藏/资料/观测.txt')), '湖边\n');
+  assert.equal(
+    h.vault.getFiles().some((f) => f.path.includes('未完成')),
+    false,
+  );
+  h.assertSource('travel.zip');
+  h.click('全选');
+  h.click('解压所选');
+  await wait(() => h.status().includes('已存在'));
+  assert.deepEqual(fs.readdirSync(h.root + '/收藏/资料'), ['观测.txt']);
+});
+test('ZIP default folder, all files including empty dirs, source nested beside output', async (t) => {
+  const h = setup(t, [], { 'inbox/travel.zip': sample('travel.zip') });
+  await h.direct('inbox/travel.zip');
+  h.click('全选');
+  h.click('解压所选');
+  await wait(() => h.status().includes('已解压到'));
+  assert.equal(fs.statSync(h.root + '/inbox/travel/保留空目录').isDirectory(), true);
+  assert.deepEqual(
+    h.read('inbox/travel/raw.bin'),
+    new Uint8Array(Array.from({ length: 256 }, (_, i) => i)),
+  );
+  assert.deepEqual(h.read('inbox/travel.zip'), sample('travel.zip'));
+  assert.ok([...h.paths.keys()].every((x) => !x.includes('未完成')));
+});
+test('ZIP refuses unsafe destinations, missing parents, existing paths and stale input before writing', async (t) => {
+  const h = setup(t, ['travel.zip', 'daily.log']);
+  h.mkdir('OLD');
+  await h.direct('travel.zip');
+  h.click('全选');
+  for (const bad of ['../out', '/out', '.obsidian', 'old', 'daily.log', 'missing/out']) {
+    (h.get('.qf-field input') as HTMLInputElement).value = bad;
+    h.click('解压所选');
+    await wait(() => !h.button('解压所选')!.disabled);
+    assert.equal(h.writes.length, 0);
+    assert.ok(h.get('.qf-alert'));
+  }
+  (h.get('.qf-field input') as HTMLInputElement).value = 'output';
+  h.external('travel.zip', sample('stream.zip'), false);
+  h.click('解压所选');
+  await wait(() => h.status().includes('外部更改'));
+  assert.equal(h.writes.length, 0);
+  h.assertSource('daily.log');
+});
+test('CRC failure, invalid path and unsupported Worker show clear errors and produce no files', async (t) => {
+  const h = setup(t, ['crc.zip', 'up.zip', 'bravo.rar', 'native.md']);
+  const leaf = await h.direct('crc.zip');
+  h.click('全选');
+  h.click('解压所选');
+  await wait(() => h.status().includes('CRC'));
+  leaf.detach();
+  for (const name of ['up.zip', 'bravo.rar']) {
+    await h.direct(name);
+    assert.ok(h.get('.qf-alert'));
+    h.click('关闭');
+    assert.equal(h.workspace.leaves.size, 0);
+    h.assertSource(name);
+  }
+  h.assertSource('crc.zip');
+  h.assertSource('native.md');
+  assert.equal(h.writes.length, 0);
+});
+test('partial extraction keeps a verified visible marker and synced external files, never deletes the folder', async (t) => {
+  const h = setup(t, ['travel.zip']);
+  h.hooks.beforeCreate = (p: string) => {
+    if (p.endsWith('raw.bin')) {
+      h.create('travel/sync.txt', utf8.encode('outside'));
+      throw Error('模拟存储中断');
+    }
+  };
+  await h.direct('travel.zip');
+  h.click('全选');
+  h.click('解压所选');
+  await wait(() => h.status().includes('解压未完成'));
+  assert.equal(fs.readdirSync(h.root + '/travel').filter((f) => f.includes('简阅-未完成-')).length, 1);
+  assert.equal(strict(h.read('travel/sync.txt')), 'outside');
+  assert.ok(!h.writes.some((x) => x.startsWith('delete ')));
+  h.assertSource('travel.zip');
+});
+test('case alias synced into a new extraction folder blocks the competing write', async (t) => {
+  const h = setup(t, ['travel.zip']);
+  h.hooks.afterCreate = (path: string) => {
+    if (path.includes('简阅-未完成-')) h.create('travel/RAW.BIN', utf8.encode('external'));
+  };
+  await h.direct('travel.zip');
+  h.select('raw.bin');
+  h.click('解压所选');
+  await wait(() => h.status().includes('解压未完成'));
+  assert.match(h.status(), /大小写冲突/);
+  assert.ok(!h.paths.has('travel/raw.bin'));
+  assert.equal(strict(h.read('travel/RAW.BIN')), 'external');
+  assert.ok([...h.paths.keys()].some((k) => k.startsWith('travel/简阅-未完成-')));
+  h.assertSource('travel.zip');
+});
+test('large file limits reject before reading, large vault opens only chosen file and frees view listeners', async (t) => {
+  const h = setup(t, ['daily.log', 'gbk.txt', 'unknown.bintext'], {
+    'huge.txt': new Uint8Array(LIMIT.text + 1),
+    'big.html': new Uint8Array(LIMIT.html + 1),
+    'big.zip': new Uint8Array(LIMIT.archive + 1),
+    'big.docx': new Uint8Array(LIMIT.docx + 1),
+  });
+  for (const name of ['huge.txt', 'big.html', 'big.zip', 'big.docx']) {
+    await h.choose(name);
+    assert.match(h.status(), /上限/);
+    h.click('关闭');
+  }
+  assert.equal(h.reads.length, 0);
+  await h.choose('unknown.bintext');
+  assert.match(h.status(), /二进制/);
+  h.click('关闭');
+  await h.choose('gbk.txt');
+  assert.ok(!h.button('编辑'));
+  h.workspace.detachLeavesOfType('quiet-folio-view');
+  for (let i = 0; i < 2000; i++) h.create('page-' + i + '.log', utf8.encode('test'));
+  h.reads.splice(0);
+  for (let i = 0; i < 25; i++) {
+    await h.choose('daily.log');
+    assert.equal(h.doc.querySelectorAll('.qf-root').length, 1);
+    h.workspace.detachLeavesOfType('quiet-folio-view');
+  }
+  assert.deepEqual(h.reads, Array(25).fill('daily.log'));
+  assert.equal(h.writes.length, 0);
+  assert.ok([...h.vault.handlers.values()].every((x) => !x.size));
+  assert.equal(h.doc.querySelectorAll('.qf-root').length, 0);
+});
+test('every registered text suffix and one arbitrary suffix completes preview → edit → save through the bundle', async (t) => {
+  const files: Record<string, Uint8Array> = {};
+  for (const ext of [...textExtensions, 'mynotes']) files['source.' + ext] = utf8.encode('A\r\nB\r\n');
+  const h = setup(t, [], files);
+  for (const name of Object.keys(files)) {
+    if (h.registry.get(name.split('.').pop()!) === 'quiet-folio-view') await h.direct(name);
+    else await h.choose(name);
+    assert.equal(h.editor(), null, name);
+    h.click('编辑');
+    h.edit('A\n世界\n');
+    h.click('保存并备份');
+    await wait(() => h.status().includes('已保存'), name);
+    assert.equal(strict(h.read(name)), 'A\r\n世界\r\n', name);
+    h.workspace.detachLeavesOfType('quiet-folio-view');
+  }
+  assert.equal(
+    [...h.paths.keys()].filter((name) => name.endsWith('.bak')).length,
+    Object.keys(files).length,
+  );
+});
+test('user cancellation after extraction starts keeps a visible marker and preserves source', async (t) => {
+  const h = setup(t, ['travel.zip']);
+  h.hooks.afterCreate = (p: string) => {
+    if (p.endsWith('观测.txt')) h.click('停止');
+  };
+  await h.direct('travel.zip');
+  h.click('全选');
+  h.click('解压所选');
+  await wait(() => h.status().includes('已取消'));
+  h.assertSource('travel.zip');
+  assert.equal(fs.readdirSync(h.root + '/travel').filter((f) => f.includes('未完成')).length, 1);
+  assert.ok(!h.paths.has('travel/raw.bin'));
+});
+test('in-memory draft survives navigation, is removable, and no file is created', async (t) => {
+  const h = setup(t, ['daily.log']);
+  const leaf = await h.direct('daily.log');
+  h.click('编辑');
+  h.edit('transient');
+  leaf.detach();
+  h.commands.get('drafts')!();
+  assert.equal(h.doc.querySelector('textarea')?.value, 'transient');
+  h.click('清除草稿');
+  h.click('确认清除');
+  assert.equal(h.doc.querySelectorAll('textarea').length, 0);
+  assert.equal(h.writes.length, 0);
+  h.assertSource('daily.log');
+});
