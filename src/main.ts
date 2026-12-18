@@ -10,6 +10,9 @@ import {
   type WorkspaceLeaf,
 } from 'obsidian';
 import { openArchive, stemFor, type Archive } from './archives';
+import { BrowserPrompt } from './external';
+import { paintCode, language, liveLimit } from './syntax';
+import { decorateEditor } from './editor';
 import { renderArticle } from './html';
 import { Office } from './office';
 import {
@@ -461,6 +464,7 @@ class Reader extends FileView {
         };
         const allow = () => !signal.aborted && !this.stale && !locking;
         const busy = pager(this.foot, this.main, {
+          path: info.path,
           total: book.total,
           first,
           signal: pageSignal,
@@ -536,6 +540,7 @@ class Reader extends FileView {
           button(this.actionBar, '预览开头', () => {
             if (allow() && !busy()) snippet();
           });
+        if (html && !picked) this.browser(info);
         if (source.transport === '本地顺序流') this.picking(info);
         this.refresh();
         button(this.actionBar, '关闭', () => this.leaf.detach());
@@ -544,6 +549,7 @@ class Reader extends FileView {
         if (signal.aborted) return;
         this.frame('HTML · 开头预览', label);
         button(this.actionBar, '查看完整源码', goSource, true);
+        if (!picked) this.browser(info);
         this.refresh();
         button(this.actionBar, '关闭', () => this.leaf.detach());
         this.status(
@@ -611,7 +617,18 @@ class Reader extends FileView {
       button(this.actionBar, '关闭', () => this.leaf.detach());
     }
   }
-  private source(text: string) {
+  private browser(file: Snapshot | FileStamp) {
+    const signal = this.page.signal;
+    button(this.actionBar, '在浏览器中打开原始 HTML', () => {
+      if (this.stale) {
+        this.markStale();
+        return;
+      }
+      if (!signal.aborted && this.snap === file)
+        new BrowserPrompt(this.app, file, signal, () => this.snap === file && !this.stale).open();
+    });
+  }
+  private source(path: string, text: string) {
     const pre = node(this.main, 'pre', 'qf-raw');
     if (!text) {
       pre.textContent = '（空文件）';
@@ -619,7 +636,7 @@ class Reader extends FileView {
     }
     const length = 64000;
     if (text.length <= length) {
-      pre.textContent = text;
+      paintCode(pre, path, text);
       return;
     }
     const starts = [0];
@@ -634,7 +651,7 @@ class Reader extends FileView {
     const next = button(this.foot, '下一页', () => show(page + 1));
     const show = (n: number) => {
       page = n;
-      pre.textContent = text.slice(starts[n], starts[n + 1] ?? text.length);
+      paintCode(pre, path, text.slice(starts[n], starts[n + 1] ?? text.length), n > 0);
       label.textContent = n + 1 + ' / ' + starts.length;
       prev.disabled = !page;
       next.disabled = page === starts.length - 1;
@@ -664,7 +681,7 @@ class Reader extends FileView {
     const type = html
       ? source
         ? 'HTML 源码'
-        : 'HTML 预览'
+        : 'HTML 静态预览'
       : textExtensions.includes(ext(s.path))
         ? ext(s.path).toUpperCase()
         : '按文本打开';
@@ -677,9 +694,14 @@ class Reader extends FileView {
         true,
         'pencil',
       );
-    if (html) button(this.actionBar, source ? '预览文章' : '查看源码', () => this.plain(s, t, !source));
+    if (html) {
+      button(this.actionBar, source ? '预览文章' : '查看源码', () => this.plain(s, t, !source));
+      this.browser(s);
+    }
     this.refresh();
     if (t.readOnly) this.status(t.readOnly, true);
+    else if (!this.stale && ['sha256', 'sha256sum'].includes(ext(s.path)))
+      this.status('校验清单 · 仅显示文本，不执行校验。');
     if (html && !source) {
       const article = node(this.main, 'article', 'qf-article');
       node(this.foot, 'span', 'qf-meta', '离线预览 · 脚本、外链及原网页样式已停用');
@@ -698,7 +720,7 @@ class Reader extends FileView {
       } catch (e) {
         this.status(reason(e), true);
       }
-    } else this.source(t.raw);
+    } else this.source(s.path, t.raw);
   }
   private office(s: Snapshot, doc: Office, choosing = false) {
     this.frame('DOCX 正文', doc.rows.length + ' 段 · ' + (choosing ? '选择可编辑段落' : '只读预览'));
@@ -844,8 +866,12 @@ class Reader extends FileView {
     editor.setAttribute('autocapitalize', 'off');
     editor.setAttribute('autocorrect', 'off');
     editor.setAttribute('aria-label', plain ? '文本或源码' : 'DOCX 段落');
-    if (original.length > 128000) editor.wrap = 'off';
+    if (original.length > liveLimit) editor.wrap = 'off';
     editor.value = original;
+    if (plain && language(s.path)) {
+      editor.setSelectionRange(0, 0);
+      decorateEditor(editor, s.path, this.actionBar, this.page.signal);
+    }
     editor.addEventListener('input', () => {
       d.value = editor.value;
       if (d.value === original) this.plugin.drafts.delete(d);

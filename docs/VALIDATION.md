@@ -1,8 +1,26 @@
-# What was verified in the 1.1.0 candidate
+# Quiet Folio 1.1.1 pre-release validation
+
+This tree starts at the public 1.1.0 commit `06ff1c5c3e51b51b6a3801dd59c0ceedc63e833b`. The unmodified tree reproduced the baseline installation ZIP SHA-256 `571777d0cf970e97da3cf6a54da1338b7515d90596ac27903fb0c434c312a67e`. Check the 1.1.1 ZIP against its own digest in the release notes. Older 1.1.0 measurements are labelled separately below.
+
+The Linux build passed type checks using the Obsidian 1.8.7, 1.12.3 and 1.16.0 declarations, 106 Node tests and the install, disable, restart and removal checks. All 47 synthetic files survived the lifecycle run unchanged.
+
+Three suites loaded the 1.1.1 installation ZIP in offline Chromium 154 with a simulated host. They passed 33 general checks, 26 reading checks and 29 checks for highlighting, checksum lists and HTML handling. They recorded no external requests or uncaught page errors. The reader reconstructed all 82 pages of a 5 MiB + 13 byte file without a whole-file read. A separate sparse-file test verified offsets past 4 GiB. It only read selected slices.
+
+The extra regression in [mobile-feedback.py](../tests/mobile-feedback.py) extracts the test ZIP and binds its entry and CSS to a simulated Obsidian API in offline Chromium. Phone touch with a dark theme and desktop mouse with a light theme exercise extension registration, source colours, editing, conflicts, paging and the external-open prompt. The default-app request uses feature detection for the unofficial `App.openWithDefaultApp` method. Do not assume it will be present or will select a browser.
+
+After confirmation, the test checks that the host received exactly one selected relative path. The public [3.1 example](https://github.com/SheungYuPau/unicode-text-check) is separately loaded from those exact UTF-8 contents using Playwright `set_content` in a second offline Chromium process. Managed Chromium blocked direct file navigation. The test verifies the original CSS and interactive output with synthetic text. Native app dispatch, browser file permissions, the vivo keyboard and Windows remain unverified.
+
+To reproduce after the standard build, supply the public index.html with SHA-256 `e2e15fab0401fe5e6fba2519a4387d0b6c06344a61ce14260617b97b4a0c1e8b`. The script refuses other files.
+
+```sh
+python3 tests/mobile-feedback.py --demo path/to/index.html
+```
+
+## Original 1.1.0 pre-release validation
 
 The Android and Windows targets share one package. **Both native clients still need a first run.** The platform matrix in the [English](../README.md) and [Chinese](../README.zh-CN.md) guides is checked against the [capability file](../capabilities.json). No customer data is needed for any test.
 
-## Evidence and limits
+### 1.1.0 evidence and limits
 
 - **Build and API** — The standard type check uses the public Obsidian declarations from npm, pinned at 1.12.3. The same sources were also type-checked against 1.8.7 and 1.16.0 declarations. The browser-targeted bundle has one external module, `obsidian`. The build checks for desktop dependencies, a single local resource reader, common external-request calls and active HTML insertion APIs. Static checks cover the compiled code patterns being tested. They cannot verify every behavior of the host.
 - **Node.js on Linux** — 101 automated tests exercised the adapters, controls, in-memory views and temporary on-disk files. A separate smoke test installed the verified ZIP into a clean synthetic vault. It loaded the entry, unloaded it, simulated a disabled restart and an enabled restart in fresh processes, then removed only the five installation files. SHA-256 values of all 45 original fixtures remained unchanged after each stage. The lifecycle and extension registry use a scripted host in `tests/host.ts`.
@@ -43,6 +61,8 @@ The implementation also limits individual ZIP expansion and cumulative archive e
 
 Use **only a disposable vault with synthetic files**. Run once per target and record a separate result for each.
 
+For 1.1.1, open the supplied ZIP digest saved as a `.sha256` file. Only the list should appear. Try `.sha256sum` as well. Check short JSON, Python, shell and HTML source in both themes. Toggle highlighting during editing and verify the saved text. With a trusted, self-contained HTML tool, cancel the prompt once and then confirm. Verify the original tool accepts input in an external browser. Record any need to use the file manager separately.
+
 1. Record the package digest, OS and Obsidian versions and the Android System WebView version where applicable. Turn off networking. Use the [installation steps](../README.md#install). Check that an existing Markdown note, image and PDF still use the native handlers.
 
    For a short large-file check, extract the [generated samples](BUILD.md#optional-offline-browser-checks) locally. Open `02-edit.txt` and confirm that editing from a later page loads the complete file. Check `03-read.txt` for read-only controls. Jump to page 82 of `04-journey.txt` and find `END-完`. Open `06-source.html` and switch from the labelled excerpt to the complete source. Record the displayed transport, any picker prompt and exact redacted failure text. Test the picker with local storage only. If both paths fail, keep this target unverified.
@@ -55,6 +75,8 @@ Use **only a disposable vault with synthetic files**. Run once per target and re
 ## Android 和 Windows 的最小验收
 
 请分别在两端使用空白测试库和虚构文件。记录插件包校验值、系统和 Obsidian 版本，Android 再记录 WebView 版本。无需提供设备标识。
+
+1.1.1 新增检查请使用合成样本。直接点开 `.sha256` 和 `.sha256sum`，应只显示清单。切换深浅主题，检查 JSON、Python、Shell 和 HTML 源码的颜色，编辑时切换高亮并核对保存结果。打开可信且能离线运行的单文件 HTML，先取消外部打开，再确认打开。实际输入并检查浏览器中的结果。若需文件管理器协助，请单独记录。
 
 1. 断网并按[中文步骤](../README.zh-CN.md#安装)安装。检查 Markdown、图片和 PDF 仍然使用原生视图。已有 TXT 插件时，用命令面板 **简阅 → 打开库内文件** 手动打开。
 

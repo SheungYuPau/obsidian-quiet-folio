@@ -63,7 +63,7 @@ export function splitFile(path: string) {
   return { stem: n > 0 ? name.slice(0, n) : name, suffix: n > 0 ? name.slice(n) : '' };
 }
 export const textExtensions =
-  'txt text json jsonl ndjson jsonc json5 yaml yml csv tsv xml xsd xsl toml ini cfg conf config log properties env sql rst tex css scss sass less js cjs mjs jsx ts tsx py pyw rb php lua go rs java kt kts swift scala c cpp cc cxx h hpp cs sh zsh bash bat cmd ps1 r dart vue svelte graphql gradle diff patch mdx ndtxt adoc srt vtt'.split(
+  'txt text sha256 sha256sum json jsonl ndjson jsonc json5 yaml yml csv tsv xml xsd xsl toml ini cfg conf config log properties env sql rst tex css scss sass less js cjs mjs jsx ts tsx py pyw rb php lua go rs java kt kts swift scala c cpp cc cxx h hpp cs sh zsh bash bat cmd ps1 r dart vue svelte graphql gradle diff patch mdx ndtxt adoc srt vtt'.split(
     ' ',
   );
 export const htmlExtensions = ['html', 'htm'];

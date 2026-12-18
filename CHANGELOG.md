@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 · Pre-release
+
+- Highlight common code and configuration files in read-only pages and supported native textareas.
+- Open `.sha256` and `.sha256sum` files as plain text. The plugin does not compute hashes or follow listed paths.
+- Keep HTML previews inert. Offer explicit confirmation before requesting a trusted file in the system's default application.
+
 ## 1.1.0 · Pre-release candidate
 
 - Remove the 2 MiB read ceiling for plain text. Above 1 MiB, read one page at a time, with previous, next and jump controls. The current page stays in view on decoding failure.

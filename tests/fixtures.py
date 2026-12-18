@@ -158,6 +158,8 @@ def generate(directory):
     put('config.json','{ "id": 12345678901234567890, "status": "ok" }\n')
     put('gbk.txt','保留旧编码'.encode('gbk'))
     put('utf16.txt',b'\xff\xfe'+'路过\r\n'.encode('utf-16le'))
+    put('release.sha256','0'*64+'  example.zip\r\n'+'f'*64+' *second.bin\r\n')
+    put('release.sha256sum','a'*64+'  demo.txt\n')
     put('native.md','# 普通笔记\n')
     items=[('资料/',b''),('资料/观测.txt','湖边\n'),('资料/读数.csv','时间,温度\n07:15,15\n'),('raw.bin',bytes(range(256))),('保留空目录/',b'')]
     put('travel.zip',zipped(items))

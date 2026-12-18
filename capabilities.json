@@ -1,6 +1,6 @@
 {
   "id": "quiet-folio",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.8.0",
   "defaults": {
     "open": "read-only",
@@ -53,10 +53,24 @@
     "editRequires": "fresh-complete-validated-vault-snapshot",
     "pickerCanWrite": false
   },
+  "sourceDisplay": {
+    "mode": "offline-lexical-colour-or-plain-text",
+    "editor": "native-textarea",
+    "executesSource": false,
+    "checksumFiles": "plain-text-only"
+  },
+  "externalHtml": {
+    "automatic": false,
+    "transfer": "user-confirmed-single-original-via-host-default-application",
+    "pickerSnapshots": false,
+    "externalNetworkControlledByPlugin": false
+  },
   "extensions": {
     "plain": [
       "txt",
       "text",
+      "sha256",
+      "sha256sum",
       "json",
       "jsonl",
       "ndjson",
@@ -208,7 +222,7 @@
       "state": "prior-launch-blocked"
     },
     {
-      "name": "Chromium 156",
+      "name": "Chromium 154",
       "state": "simulated-host-touch"
     },
     {

@@ -615,3 +615,102 @@ test('in-memory draft survives navigation, is removable, and no file is created'
   assert.equal(h.writes.length, 0);
   h.assertSource('daily.log');
 });
+
+test('registered checksum lists open by file click, without following filenames or computing a digest', async (t) => {
+  const h = setup(t, ['release.sha256', 'release.sha256sum'], { 'bad.sha256': new Uint8Array([0, 1, 2]) });
+  for (const name of ['release.sha256', 'release.sha256sum']) {
+    const leaf = await h.direct(name);
+    assert.equal(h.get('.qf-raw').textContent, strict(sample(name)));
+    assert.equal(h.get('.qf-raw').childElementCount, 0);
+    assert.ok(leaf.view.canAcceptExtension(name.split('.')[1].toUpperCase()));
+    leaf.detach();
+  }
+  assert.deepEqual(h.reads, ['release.sha256', 'release.sha256sum']);
+  await h.direct('bad.sha256');
+  assert.match(h.status(), /二进制|编码/);
+  assert.equal(h.writes.length, 0);
+});
+
+test('checksum association conflict leaves existing handler untouched with file menu and command fallback', async (t) => {
+  const h = setup(t, ['release.sha256']);
+  h.unmount();
+  h.registry.set('sha256', 'existing');
+  h.mount(h.PluginClass);
+  assert.equal(h.registry.get('sha256'), 'existing');
+  h.commands.get('extensions')!();
+  assert.match(h.notices.at(-1)!, /sha256/);
+  h.menu('release.sha256')!();
+  await wait(() => h.get('.qf-raw'));
+  assert.equal(h.get('.qf-raw').textContent, strict(sample('release.sha256')));
+  h.workspace.detachLeavesOfType('quiet-folio-view');
+  await h.choose('release.sha256');
+  assert.equal(h.get('.qf-raw').textContent, strict(sample('release.sha256')));
+  assert.equal(h.writes.length, 0);
+});
+
+test('source decoration across language families preserves every character and never creates source elements', async (t) => {
+  const inputs: Record<string, [string, string[]]> = {
+    'data.json': [
+      '{ "海": "🌊", "id": 999999999999999999, "open": false }\r\n',
+      ['key', 'string', 'number', 'literal'],
+    ],
+    'stream.jsonl': ['{"a":1}\r\n{"b":2}\n', ['key', 'number']],
+    'broken.json': ['{"a": "unfinished\r\n BAD <img onerror=alert(1)>', ['key', 'string']],
+    'first.py': [
+      '# 天气\ndef foo():\n    print("""甲\n乙""",True,1)',
+      ['comment', 'keyword', 'function', 'string', 'literal', 'number'],
+    ],
+    'test.sh': [
+      '#!/bin/sh\nexport NAME="湖"\necho $NAME',
+      ['comment', 'keyword', 'key', 'string', 'function', 'variable'],
+    ],
+    'test.js': ['const fn=()=>true; // comment', ['keyword', 'literal', 'comment']],
+    'test.ts': ['interface A { id: number }', ['keyword', 'key']],
+    'cfg.yaml': ['enabled: true # note\ncount: 1', ['key', 'literal', 'number', 'comment']],
+    'cfg.toml': ['theme = "light" # note', ['key', 'string', 'comment']],
+    'doc.xml': ['<x:root key=">"><!-- tag --></x:root>', ['tag', 'key', 'string', 'comment']],
+    'main.css': ['.app { color: #fed; width: 2em; }', ['tag', 'key', 'number']],
+    'rows.sql': ["SELECT * FROM rows WHERE name = 'sky' -- sample", ['keyword', 'string', 'comment']],
+    'main.rs': ['fn main() { let x = 42; }', ['keyword', 'function', 'number']],
+    'index.html': [
+      '<p id="abc">A &amp; B</p><script>const n=1;</script><style>p{color:#ffe}</style>',
+      ['tag', 'key', 'string', 'keyword', 'number'],
+    ],
+    'run.htm': [
+      '<style>body{display:none}</style><button onclick="bad()">Go</button>',
+      ['tag', 'key', 'string'],
+    ],
+    Dockerfile: ['FROM node\nRUN printf "hi"', ['keyword', 'string']],
+    'unknown.qff': ['def self(): <img src="x">\r\n', []],
+    'plain.txt': ['{"a":1,"b":"<iframe>"}', []],
+  };
+  const h = setup(t, [], Object.fromEntries(Object.entries(inputs).map(([k, [v]]) => [k, utf8.encode(v)])));
+  for (const [name, [source, expected]] of Object.entries(inputs)) {
+    if (h.registry.get(name.split('.').pop()!) === 'quiet-folio-view') await h.direct(name);
+    else await h.choose(name);
+    if (/\.html?$/.test(name)) h.click('查看源码');
+    const pre = h.get('.qf-raw');
+    assert.equal(pre.textContent, source, name);
+    for (const tone of expected) assert.ok(pre.querySelector('.qf-syn-' + tone), name + ' ' + tone);
+    if (!expected.length) assert.equal(pre.children.length, 0, name);
+    assert.equal(pre.querySelector(':not(span)'), null);
+    assert.equal(h.get('iframe,script,img,style,link,form'), null);
+    h.workspace.detachLeavesOfType('quiet-folio-view');
+    h.assertSource(name);
+  }
+  assert.equal(h.writes.length, 0);
+});
+
+test('browser prompt is opt-in, unavailable host explains fallback and closing the file clears it', async (t) => {
+  const h = setup(t, ['walk.html', 'daily.log']);
+  const leaf = await h.direct('walk.html');
+  assert.equal(h.get('.qf-browser'), null);
+  h.click('在浏览器中打开原始 HTML');
+  assert.match(h.get('.qf-browser').textContent!, /文件管理器/);
+  assert.ok(!h.button('信任并用系统打开'));
+  leaf.detach();
+  assert.equal(h.get('.qf-browser'), null);
+  await h.direct('daily.log');
+  assert.ok(!h.button('在浏览器中打开原始 HTML'));
+  assert.equal(h.writes.length, 0);
+});

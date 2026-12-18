@@ -1,3 +1,4 @@
+import { paintCode } from '../src/syntax';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -353,4 +354,23 @@ test('ZIP raw stream at supported boundaries and damaged compressed payloads', (
     if (n) assert.throws(() => inflateBounded(deflated, n - 1, n));
     assert.throws(() => inflateBounded(deflated, n + 1, n + 1));
   }
+});
+
+test('bounded decoration on dense input, Unicode, malformed fragments, inert fallback', () => {
+  const dom = new JSDOM();
+  const pre = dom.window.document.createElement('pre');
+  for (const [name, s] of [
+    ['dense.json', '1,'.repeat(32000)],
+    ['broken.sh', '${'.repeat(32000)],
+    ['bad.htm', '<script>"<!--\n<span id=\""\n</script><script>'],
+    ['bad.sql', '\udc00\r\n😀𝚡\ud800/*unfinished'],
+    ['bad.py', 'x="<>\n# 😀 \r\n def a(): pass\n'],
+    ['large.py', 'print(1)\n'.repeat(24000)],
+  ]) {
+    paintCode(pre, name, s);
+    assert.equal(pre.textContent, s);
+    assert.ok(pre.children.length <= 6000);
+    assert.equal(pre.querySelector(':not(span)'), null);
+  }
+  dom.window.close();
 });

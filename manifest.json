@@ -1,7 +1,7 @@
 {
   "id": "quiet-folio",
   "name": "简阅",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.8.0",
   "author": "Quiet Folio",
   "description": "离线阅读与编辑文本、HTML 和简单 DOCX 段落，浏览并选择解压库内归档。",

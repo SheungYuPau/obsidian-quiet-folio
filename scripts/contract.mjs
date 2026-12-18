@@ -25,14 +25,13 @@ assert.equal(manifest.isDesktopOnly, false);
 const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
 assert.equal(lock.version, manifest.version);
 assert.equal(lock.packages[''].version, manifest.version);
-assert.equal(JSON.parse(fs.readFileSync('versions.json', 'utf8'))['1.0.0'], '1.8.0');
+const versions = JSON.parse(fs.readFileSync('versions.json', 'utf8'));
+assert.equal(versions['1.0.0'], '1.8.0');
+assert.equal(versions['1.1.0'], '1.8.0');
 assert.ok(fs.readFileSync('CHANGELOG.md', 'utf8').includes('## ' + manifest.version));
 assert.equal(LIMIT.pageAfter, LIMIT.html);
 assert.ok(LIMIT.textEdit >= LIMIT.pageAfter);
-assert.equal(
-  JSON.parse(fs.readFileSync('versions.json', 'utf8'))[manifest.version],
-  manifest.minAppVersion,
-);
+assert.equal(versions[manifest.version], manifest.minAppVersion);
 for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
   assert.match(version, /^\d+\.\d+\.\d+$/, 'use an exact version: ' + name);
   if (name in pkg.dependencies)
@@ -70,6 +69,18 @@ const contract = {
     editRequires: 'fresh-complete-validated-vault-snapshot',
     pickerCanWrite: false,
   },
+  sourceDisplay: {
+    mode: 'offline-lexical-colour-or-plain-text',
+    editor: 'native-textarea',
+    executesSource: false,
+    checksumFiles: 'plain-text-only',
+  },
+  externalHtml: {
+    automatic: false,
+    transfer: 'user-confirmed-single-original-via-host-default-application',
+    pickerSnapshots: false,
+    externalNetworkControlledByPlugin: false,
+  },
   extensions: {
     plain: textExtensions,
     html: htmlExtensions,
@@ -96,7 +107,7 @@ const contract = {
     { name: 'Android / HONOR Pad 9', state: 'unverified' },
     { name: 'Windows', state: 'unverified' },
     { name: 'Linux / Obsidian 1.15.1', state: 'prior-launch-blocked' },
-    { name: 'Chromium 156', state: 'simulated-host-touch' },
+    { name: 'Chromium 154', state: 'simulated-host-touch' },
     { name: 'Node.js 24', state: 'simulated-host-disk' },
   ],
 };
@@ -112,8 +123,8 @@ else
 const meanings = {
   unverified: ['No native run', '实机未验证'],
   'prior-launch-blocked': [
-    'Previous launch blocked before plugin load. No 1.1.0 run',
-    '此前未能启动，1.1.0 未验证',
+    `Previous launch blocked before plugin load. No ${manifest.version} run`,
+    `此前未能启动，${manifest.version} 未验证`,
   ],
   'simulated-host-touch': ['Touch viewport with an API test double', '触控视口与模拟宿主'],
   'simulated-host-disk': ['API test double with temporary disk files', '模拟宿主与临时磁盘文件'],

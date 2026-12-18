@@ -1,10 +1,10 @@
-# Reproducing Quiet Folio 1.1.0
+# Reproducing Quiet Folio 1.1.1
 
 Use a clean checkout with LF line endings. This project needs no credentials. It does not use an existing Obsidian vault to build or test.
 
 ## Standard build
 
-Use Node.js 24, npm and Python 3.10 or newer with the standard library including lzma and zlib. Python must be accessible as `python3` on Linux and `python` on Windows. The candidate build used Node.js 24.24.0, npm 11.21.3 and Python 3.12 on Linux x86_64. Keep the lockfile intact. Dependencies need the npm registry on the first install, or use `--offline` with a populated cache. Keep optional dependencies enabled so esbuild can select the correct platform binary.
+Use Node.js 24, npm and Python 3.10 or newer with the standard library including lzma and zlib. Python must be accessible as `python3` on Linux and `python` on Windows. The pre-release build used Node.js 24.19.0, npm 11.9.0 and Python 3.12.14 on Linux x86_64. Keep the lockfile intact. Dependencies need the npm registry on the first install, or use `--offline` with a populated cache. Keep optional dependencies enabled so esbuild can select the correct platform binary.
 
 Run these commands at the repository root.
 
@@ -22,13 +22,13 @@ node scripts/smoke-install.mjs
 
 The build compiles `src/worker.ts` and embeds it in the CommonJS entry `src/main.ts` with esbuild. Obsidian provides the sole runtime module, `obsidian`. The project does not redistribute the host application. All tests generate synthetic inputs inside `.test/`. Test runs may leave multiple temporary vaults there. They can be removed after review.
 
-`dist/quiet-folio-1.1.0.zip` contains a single `quiet-folio/` folder with `manifest.json`, `main.js`, `styles.css`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. The matching `.zip.sha256` lists its SHA-256. The packaging script fixes member order, timestamps, permissions and compression settings. It compares the entire archive against a fresh reconstruction. A second checker using Python zipfile verifies names, member order, bytes, CRCs, manifest and file modes. The smoke test re-verifies the ZIP, extracts it to a fresh temporary vault and exercises its entry across separate processes.
+`dist/quiet-folio-1.1.1.zip` contains a single `quiet-folio/` folder with `manifest.json`, `main.js`, `styles.css`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. The matching `.zip.sha256` lists its SHA-256. The packaging script fixes member order, timestamps, permissions and compression settings. It compares the entire archive against a fresh reconstruction. A second checker using Python zipfile verifies names, member order, bytes, CRCs, manifest and file modes. The smoke test re-verifies the ZIP, extracts it to a fresh temporary vault and exercises its entry across separate processes.
 
-To compare two independently built archives, run `sha256sum dist/quiet-folio-1.1.0.zip` on Linux or `Get-FileHash -Algorithm SHA256 dist/quiet-folio-1.1.0.zip` in PowerShell. Compare against an independently obtained digest for the release being installed.
+To compare two independently built archives, run `sha256sum dist/quiet-folio-1.1.1.zip` on Linux or `Get-FileHash -Algorithm SHA256 dist/quiet-folio-1.1.1.zip` in PowerShell. Compare against an independently obtained digest for the release being installed.
 
 ## Optional offline browser checks
 
-Use a disposable development environment with [Playwright for Python](https://playwright.dev/python/) and Chromium. Playwright 1.62.0 and Chromium 156 were used for the pre-release run. Installing these tools can use the network. The subsequent exercise loads local JavaScript and synthetic inputs with browser networking disabled. It uses the actual bundle and a simulated Obsidian API. Run after the standard build.
+Use a disposable development environment with [Playwright for Python](https://playwright.dev/python/) and Chromium. Playwright 1.62.0 and Chromium 154.0.8037.57 were used for the pre-release run. Installing these tools can use the network. The subsequent exercise loads local JavaScript and synthetic inputs with browser networking disabled. It uses the actual bundle and a simulated Obsidian API. Run after the standard build.
 
 ```sh
 python3 -m pip install playwright==1.62.0

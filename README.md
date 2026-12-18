@@ -4,7 +4,7 @@
 
 Open a file in an Obsidian vault, read it offline and decide whether to change it. Quiet Folio is intended for people who keep text files, saved articles, Word documents and archives alongside their notes. The controls are in Simplified Chinese and work with touch or a mouse.
 
-**1.1.0 pre-release** · Open a 5 MiB `river.txt` and jump to its last page. Plain-text reading has no fixed total-size limit. It needs a readable local resource or a file selected through the system picker. Editing has a separate 2 MiB budget. Open `walk.html` to read a saved article, or select just `资料/观测.txt` from `travel.zip` and choose **解压所选**. Opening the archive creates no files.
+**1.1.1 pre-release** · Open a 5 MiB `river.txt` and jump to its last page. Plain-text reading has no fixed total-size limit. It needs a readable local resource or a file selected through the system picker. Editing has a separate 2 MiB budget. Open `walk.html` to read a saved article, or select just `资料/观测.txt` from `travel.zip` and choose **解压所选**. Opening the archive creates no files.
 
 **Before installing** · The same package targets Android and Windows. Neither native client has been verified yet. Try a disposable vault first. DOCX edits are limited to a single simple paragraph per new copy. There is no account, cloud renderer, system decompressor or runtime download.
 
@@ -12,9 +12,18 @@ Open a file in an Obsidian vault, read it offline and decide whether to change i
 
 *Screenshot of the built plugin in a Chromium touch viewport with a simulated Obsidian host. The outer strip and icons are test substitutes.*
 
+## Changes in 1.1.1
+
+The plugin ID remains `quiet-folio`. Check the SHA-256 in the release notes before installing. The screenshots show synthetic files from the 1.1.0 pre-release.
+
+- File-based highlighting covers JSON, Python, shell scripts, JS/TS, YAML, CSS, XML, SQL and HTML source, among other formats. This offline lexical pass never executes or reformats input. Tokens split across pages may change colour. Very dense pages get fewer decorations. Toggle **高亮** in the native textarea. Composition, an unsupported host, mismatched layout and drafts over 128,000 UTF-16 units fall back to plain input.
+- Open `example.sha256` and `example.sha256sum` directly as text. Quiet Folio neither computes digests nor opens listed paths. On an association conflict use **用简阅打开** or **简阅 → 打开库内文件**.
+- HTML previews stay static. For a trusted original choose **在浏览器中打开原始 HTML** and then **信任并用系统打开**. Only that vault-relative filename goes to the host's optional default-app handler. Select a browser if prompted. External apps may run scripts, see the file location and access the network. If nothing happens or the wrong app opens, use the file manager's Open With action. Picker snapshots never offer this handoff.
+- Standalone SVG and Markdown Mermaid blocks stay with Obsidian. Interactive HTML diagrams needing JavaScript require a trusted external browser.
+
 ## Install
 
-1. Start with Obsidian **1.8.0 or newer**. Use the verified `quiet-folio-1.1.0.zip` installation asset for this pre-release or a [local build](#build-and-test). The source ZIP is for development. To update, save drafts, disable the plugin, close Obsidian and move the existing `quiet-folio` folder outside the vault for rollback.
+1. Start with Obsidian **1.8.0 or newer**. Download `quiet-folio-1.1.1.zip` from [Releases](https://github.com/SheungYuPau/obsidian-quiet-folio/releases) or [build it locally](#build-and-test). The source ZIP is for development. To update, save drafts, disable the plugin, close Obsidian and move the existing `quiet-folio` folder outside the vault for rollback.
 2. Close Obsidian. Extract the ZIP once, outside the vault. Copy the complete `quiet-folio` folder into `<vault>/.obsidian/plugins/`. With a custom configuration folder, replace `.obsidian` accordingly.
 3. Verify that `<vault>/.obsidian/plugins/quiet-folio/manifest.json` sits directly beside `main.js` and `styles.css`. Keep `LICENSE` and `THIRD_PARTY_NOTICES.txt` together with them.
 4. Reopen the vault, review and allow community plugins in **Settings → Community plugins**, then enable **简阅**. On Android, a file manager may need **Show hidden files** and access to the vault directory. Use a location you can manage. On Windows, avoid an extra `quiet-folio/quiet-folio/` nesting level.
@@ -65,7 +74,7 @@ The [machine-readable capability list](capabilities.json) includes all predefine
 
 - UTF-8 with or without BOM supports in-place saving after a verified byte-for-byte backup. UTF-16 LE/BE with BOM supports same-encoding copies. Plausible GB18030 is a tentative read-only preview. A conflicting charset declaration, replacement characters, binary signatures or an invalid byte round trip prevent unsafe writes. Encoding detection cannot identify every ambiguous sequence.
 - CRLF, LF, CR and the final newline are left under your control. Mixed line endings are preserved by line index, so the number of lines must stay the same. There is no JSON or YAML validation. Review the source before saving.
-- For HTML, scripts, forms, remote content, active links, styles from the page, SVG and embedded frames are disabled. Safe PNG, JPEG, GIF and WebP data or relative vault images can display. The reader does not reproduce a live website.
+- In the HTML preview, scripts, forms, remote content, active links, styles from the page, SVG and embedded frames are disabled. Safe PNG, JPEG, GIF and WebP data or relative vault images can display. The reader does not reproduce a live website.
 - DOCX uses the existing package. A direct body paragraph must contain one supported run and one text node. Only that text is escaped and replaced. Mixed styles, fields, tables and links cannot be edited this way. Protection, revisions, signatures and other complex structures can make the entire file read-only. A copy retains other package contents, including existing relationships. Review untrusted documents before using an external Office application.
 - Source changes, moves and competing edits block a save. The plugin compares disk bytes, path, modification time and the current text inside `Vault.process`. The underlying storage and sync service are outside the plugin’s transaction. Avoid editing the same file on two devices at once. **查看未保存草稿** lets you copy an interrupted draft during this session. Restarting or disabling the plugin clears in-memory drafts.
 - ZIP64, encrypted or split archives, unsupported codecs, links, devices, hidden or reserved paths, and ambiguous names may be refused as a whole. The plugin rejects path traversal and normalization collisions. Extraction keeps directory structure, without reproducing ownership or permissions. Files are never opened or run automatically. Use ordinary vault folders, avoiding filesystem links or junctions.
@@ -79,8 +88,8 @@ The [machine-readable capability list](capabilities.json) includes all predefine
 | Android / phone | No native run |
 | Android / HONOR Pad 9 | No native run |
 | Windows | No native run |
-| Linux / Obsidian 1.15.1 | Previous launch blocked before plugin load. No 1.1.0 run |
-| Chromium 156 | Touch viewport with an API test double |
+| Linux / Obsidian 1.15.1 | Previous launch blocked before plugin load. No 1.1.1 run |
+| Chromium 154 | Touch viewport with an API test double |
 | Node.js 24 | API test double with temporary disk files |
 <!-- validation:end -->
 

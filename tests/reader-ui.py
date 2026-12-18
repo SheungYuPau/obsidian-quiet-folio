@@ -24,7 +24,7 @@ args = parser.parse_args()
 out = Path(args.out)
 subprocess.run(['node', 'scripts/browser-harness.mjs', str(out), args.installed], check=True)
 version = json.loads((out / 'manifest.json').read_text())['version']
-assert version == ('1.0.0' if args.baseline else '1.1.0')
+assert version == ('1.0.0' if args.baseline else json.loads(Path('manifest.json').read_text(encoding='utf-8'))['version'])
 MiB = 1024 * 1024
 report = {
     'version': version,

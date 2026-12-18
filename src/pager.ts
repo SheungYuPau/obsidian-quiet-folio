@@ -1,7 +1,9 @@
+import { paintCode } from './syntax';
 import type { TextPage } from './pages';
 import { reason } from './safety';
 
 type Navigation = {
+  path: string;
   total: number;
   first: TextPage;
   signal: AbortSignal;
@@ -71,7 +73,7 @@ export function pager(foot: HTMLElement, main: HTMLElement, options: Navigation)
     input.value = String(page.index + 1);
   };
   const paint = () => {
-    pre.textContent = page.text;
+    paintCode(pre, options.path, page.text, page.index > 0);
     pre.setAttribute('aria-label', '第 ' + (page.index + 1) + ' 页，共 ' + options.total + ' 页');
     main.scrollTop = main.scrollLeft = 0;
     options.done(page);

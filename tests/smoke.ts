@@ -5,7 +5,16 @@ import assert from 'node:assert/strict';
 import { host } from './host';
 const [, , vault, phase] = process.argv;
 const dir = path.join(vault, '.obsidian/plugins/quiet-folio');
-const samples = ['native.md', 'coast.png', 'daily.log', 'walk.html', 'coast.docx', 'travel.zip'];
+const samples = [
+  'native.md',
+  'coast.png',
+  'daily.log',
+  'release.sha256',
+  'release.sha256sum',
+  'walk.html',
+  'coast.docx',
+  'travel.zip',
+];
 const data = Object.fromEntries(
   samples.map((k) => [k, new Uint8Array(fs.readFileSync(path.join(vault, k)))]),
 );
@@ -33,6 +42,13 @@ async function run() {
       const leaf = await h.direct(file);
       assert.equal(dom.window.document.querySelectorAll('.qf-root').length, 1);
       assert.ok(!dom.window.document.querySelector('.qf-alert'));
+      if (file.includes('.sha256')) {
+        assert.equal(
+          dom.window.document.querySelector('.qf-raw')?.textContent,
+          new TextDecoder().decode(data[file]),
+        );
+        assert.equal(h.registry.get(file.split('.').pop()!), 'quiet-folio-view');
+      }
       if (file !== 'travel.zip') leaf.detach();
     }
     assert.equal(h.writes.length, 0);
