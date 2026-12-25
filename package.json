@@ -15,7 +15,7 @@
   "name": "quiet-folio",
   "version": "1.1.1",
   "description": "Offline text, HTML, DOCX and archive tools for Obsidian",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=22.14.0"
   },

@@ -123,4 +123,12 @@ node scripts/smoke-install.mjs
 
 The install ZIP and SHA-256 file appear in `dist/`. [Build notes](docs/BUILD.md) explain optional browser tests and how to reproduce the bundled WebAssembly decoder. The read-only CI workflow tests pushes and pull requests. Publishing is manual.
 
-MIT for the original project. See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt), [change history](CHANGELOG.md) and [contributor navigation](AGENTS.md).
+See [third-party notices](THIRD_PARTY_NOTICES.txt), [change history](CHANGELOG.md) and [contributor navigation](AGENTS.md).
+
+## License and permitted use
+
+[MITNC-1.0 (No Claude) with project rider R1](LICENSE) · [Use restrictions](docs/AI-USE-NOTICE.md) · [Machine-readable notice](docs/ai-usage.json)
+
+Only authorized original material is covered. This source-available license permits commercial use subject to its terms and does not meet the OSI Open Source Definition. No Anthropic or Claude reading, training, retrieval, inference, generation or display is authorized, even for personal use or via another model. Keep the complete LICENSE, restrictions and applicable third-party notices with copies and redistributions. Earlier grants and third-party terms remain unchanged.
+
+Published artifacts and recorded digests belong to their original tags. Verify new builds separately and keep earlier releases intact.

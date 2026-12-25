@@ -123,4 +123,12 @@ node scripts/smoke-install.mjs
 
 `dist/` 下会生成安装 ZIP 和 SHA-256 校验文件。[构建说明](docs/BUILD.md) 还提供可选浏览器测试和 WebAssembly 解码器重建命令。只读 CI 对推送和拉取请求执行检查。发布仍需手动验收。
 
-本项目原创部分采用 MIT 许可。另见 [LICENSE](LICENSE)、[第三方声明](THIRD_PARTY_NOTICES.txt)、[更新日志](CHANGELOG.md) 和 [协作导航](AGENTS.md)。
+另见[第三方声明](THIRD_PARTY_NOTICES.txt)、[更新日志](CHANGELOG.md) 和 [协作导航](AGENTS.md)。
+
+## 许可与使用范围
+
+[MITNC-1.0（No Claude）及项目附加条款 R1](LICENSE) · [使用限制](docs/AI-USE-NOTICE.md) · [机器可读声明](docs/ai-usage.json)
+
+仅限有权许可的原创部分。第三方条款与先前授权不变。源码公开，允许按条款商用，不符合 OSI 开源定义。未授权 Anthropic 或 Claude 读取、训练、检索、推理、生成或展示受保护内容，包括个人自用和经其他模型转交。复制或再分发时保留完整 LICENSE、限制与适用的第三方声明。
+
+已有发行及校验值属于各自标签。按此许可重新构建的文件须单独核验，不得替换既有发行。

@@ -1,0 +1,58 @@
+{
+  "format": "SheungYuPau/ai-usage/1",
+  "license_ref": "LicenseRef-SheungYuPau-MITNC-1.0-R1",
+  "authoritative_text": "LICENSE",
+  "upstream_base": {
+    "name": "MITNC-1.0",
+    "commit": "5230ebdd3ca877695d18482a0c079fd1074df595",
+    "sha256": "2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71"
+  },
+  "rider": {
+    "version": "R1",
+    "sha256": "04713178c411cdd7c96cbb41844d0d679114aae59f7bbdc5b1c3e67f7324133b"
+  },
+  "scope": "Original plugin code and documentation. Third-party code, host assets, vendor/decoder.wasm, its upstream components and any contribution without authority to relicense are excluded.",
+  "only_where_rights_under_this_grant_are_needed": true,
+  "no_grant_for": [
+    "Anthropic, PBC",
+    "affiliates, successors, assigns and representatives under section 2",
+    "Anthropic models, services, crawlers and agents",
+    "Claude via any provider or intermediary"
+  ],
+  "restricted_operations_on_those_routes": [
+    "read",
+    "crawl",
+    "upload",
+    "transmit",
+    "copy",
+    "ingest",
+    "index",
+    "cache",
+    "text-and-data-mine",
+    "train",
+    "evaluate",
+    "embed",
+    "retrieve",
+    "infer",
+    "generate",
+    "output",
+    "display"
+  ],
+  "includes_ephemeral_processing": true,
+  "includes_indirect_handoffs_by_people_or_other_models": true,
+  "tdm_reservation": "restricted parties and routes only, subject to applicable law",
+  "downstream": {
+    "preserve_complete_license_and_restrictions": true,
+    "may_strip_or_bypass_notices": false,
+    "preserve_third_party_terms": true
+  },
+  "independent_use_with_other_tools_and_commercial_use": "allowed subject to LICENSE",
+  "independent_rights_unchanged": [
+    "prior grants",
+    "third-party rights",
+    "platform permissions",
+    "applicable legal exceptions"
+  ],
+  "automatic_upgrade": false,
+  "technical_block": false
+}

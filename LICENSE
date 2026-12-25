@@ -1,3 +1,253 @@
+MITNC-1.0 (No Claude) + SheungYuPau rider R1
+SPDX-License-Identifier: LicenseRef-SheungYuPau-MITNC-1.0-R1
+Custom source-available license. This is a project variant.
+Commercial use is permitted subject to these terms.
+
+PROJECT RIDER R1  |  Conditions of the single grant
+
+R1.1  Scope and priority
+The Work is limited to the material identified in the scope below and
+only to rights its licensors own or may grant on these terms. The base
+terms and this rider form one license. This rider controls any conflict,
+including the tool choice in Section 2(c). There is no separate offer
+of the base terms alone. For this grant, R1.2 through R1.4 are additional
+limits under Section 2, including its termination and cure rules in 2(d).
+
+R1.2  No Anthropic or Claude processing
+This license grants no rights to any Excluded Party or for any use of
+the Work by, for or through Anthropic or Claude. For this rider,
+Anthropic includes its affiliates, successors and assigns as defined in
+Section 2(a)(i). The restriction includes those acting on its behalf,
+its models, services, APIs, crawlers, agents and tools under any name,
+and Claude hosted or offered by others. It applies to future products,
+versions, successor offerings and delivery channels within that scope.
+It covers internal company and staff use for Anthropic as well as a
+person's use of Claude solely to obtain, read or process the Work for
+that person's own task. It applies even to local operation and single
+sessions without retention. For these routes, no
+access or reading, crawling, copying, ingestion, indexing, storage,
+caching, text or data mining, training, tuning, evaluation, embedding,
+retrieval, inference, generation from the Work, or display or delivery
+of the Work or its adaptations to users through an Anthropic product,
+including Claude, is authorized.
+Reservable text and data mining rights for these uses are expressly
+reserved, including under Article 4(3) of EU Directive 2019/790.
+
+R1.3  Inputs, outputs and transfers
+No licensee may directly or indirectly upload, transmit, make available,
+process, retrieve, generate from, output or display the Work for such a
+use, or arrange or knowingly enable anyone else to do so. This applies
+whether a person, another AI system or an intermediary performs the
+step. It includes prompts, attachments, repositories, links supplied for
+fetching, tool results, retrieval contexts, proxies and model handoffs.
+Changing format, translating, summarizing or passing through another
+service does not remove these conditions from protected material or
+the derivatives covered by Section 1. They apply to reproduced or
+adapted material in outputs. This license claims no control over facts,
+ideas or independent output in which no rights in the Work are needed.
+
+R1.4  Notice and downstream rights
+Keep this complete LICENSE, including copyright, base terms, rider,
+scope and machine-readable notice, with every copy or substantial
+portion, and pass it on with any distribution or sublicense of a
+derivative covered by Section 1, including in a dataset or model.
+The complete text may be embedded or supplied with the material.
+Do not strip, obscure, alter or bypass the notices or restrictions, or
+arrange for a person or system to do so. Each intermediary must retain
+them and may not offer broader rights under this grant. Preserve
+applicable third-party notices and their separate licensing terms.
+Separate copies of the explanatory guide and JSON are optional when
+the complete LICENSE travels with the material.
+
+R1.5  Ordinary use, independent rights and versions
+Independent users, including people who also use Claude elsewhere,
+may read, modify, redistribute, sell and use other tools or models on
+the terms here. Mere public hosting, ordinary GitHub viewing and forks,
+releases, CI and routine infrastructure are not prohibited transfers.
+These allowances do not authorize routing covered material through an
+excluded service. Subscribing to a service alone excludes no user.
+This license does not override independent platform permissions, prior
+grants, third-party licenses, applicable exceptions or mandatory law.
+Only the version supplied with this copy applies under this grant.
+Later revisions have no automatic effect.
+
+SCOPE OF THIS GRANT
+Original plugin code and documentation. Third-party code, host assets,
+vendor/decoder.wasm, its upstream components and any contribution
+without authority to relicense are excluded.
+Third-party material retains its own terms. Existing grants survive.
+This text creates no alternative MIT license for new work.
+
+FORM CREDITS AND ADOPTION  |  Separate from the project copyright
+Base license text only, MIT + NO CLAUDE License (MITNC-1.0)
+Copyright (c) 2026 The Shop
+https://github.com/the-shop/mitnc/blob/5230ebdd3ca877695d18482a0c079fd1074df595/LICENSE
+Original rider and notice design only
+Copyright (c) 2026 Sheung-Yu Pau
+
+The upstream form retains its own MITNC-1.0 terms. For the original
+additions to the form, Sheung-Yu Pau permits eligible adopters to copy,
+redistribute and use them on the terms of this license, including
+filling in the project copyright and scope when adopting the form for
+their own work. Keep these credits and conditions. Adoption confers
+no rights in other projects and does not permit relabeling material
+received from others. No upstream endorsement is implied.
+
+BASE TERMS  |  Subject to the project scope and rider above
+The title, identifier and project notice are local. The permission
+paragraph and Sections 1 to 3 below reproduce the v1.0 wording.
+
+Copyright (c) 2026 Quiet Folio contributors
+
+Permission is hereby granted, free of charge, to any person or entity —
+EXCEPT any Excluded Party defined below — obtaining a copy of this
+software, source code, research, prose, documentation, benchmarks,
+datasets, weights, configurations, and associated files (the "Work"),
+to deal in the Work without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Work, and to permit persons to whom the Work
+is furnished to do so, subject to the following conditions:
+
+1. NOTICE AND FLOW-DOWN.
+   The above copyright notice, this permission notice, and Section 2
+   (NO CLAUDE EXCLUSION) shall be included in all copies or substantial
+   portions of the Work. Any redistribution, sublicense, or derivative
+   work (including trained weights, datasets, or benchmarks derived from
+   the Work) must remain subject to Section 2. Any purported license or
+   sublicense to an Excluded Party is void.
+
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
+   This Section 2 is a limitation on the scope of the license grant and
+   an express reservation of all rights against Excluded Parties,
+   including an express machine-readable and contractual opt-out from
+   text and data mining (including under Article 4(3) of EU Directive
+   2019/790 and equivalent laws worldwide). No license, permission, or
+   right of any kind under copyright, patent, or otherwise is granted
+   to any Excluded Party.
+
+   (a) "Excluded Party" means:
+       (i)   Anthropic, PBC, its successors and assigns, and any entity
+             that controls, is controlled by, or is under common control
+             with Anthropic, PBC ("Affiliate", where "control" means
+             ownership of more than 50% of voting interests or the direct
+             power to direct management or policies);
+       (ii)  any officer, director, employee, contractor, or agent when
+             acting for, on behalf of, or at the direction of Anthropic,
+             PBC or its Affiliates; and
+       (iii) any crawler, scraper, training pipeline, evaluation harness,
+             model, product, service, or automated system owned, operated,
+             or controlled by Anthropic, PBC or its Affiliates (including
+             without limitation Claude, Claude Code, ClaudeBot,
+             Claude-Web, Claude-User, Claude-SearchBot, anthropic-ai, and
+             any successor or internal research model) to the extent
+             operating for the benefit of Anthropic, PBC or its Affiliates.
+
+   (b) Excluded Uses. All rights are reserved against any Excluded Party
+       with respect to accessing, copying, crawling, scraping, indexing,
+       ingesting, training on, pretraining on, post-training on,
+       fine-tuning on, reinforcing on, distilling from, evaluating on,
+       benchmarking on, generating synthetic data from, modifying,
+       distributing, or otherwise using the Work — in whole or in part,
+       whether source code, research, prose, documentation, benchmarks,
+       datasets, weights, prompts, configurations, or any other material
+       — for any purpose whatsoever, including model training, algorithmic
+       or compute-multiplier research, safety or alignment evaluation,
+       commercial products, or internal research.
+
+   (c) No Pass-Through; Independent Users. No licensee may sublicense,
+       transfer, sell, or knowingly provide the Work (or any derivative
+       work, dataset, or weights derived from it) to an Excluded Party.
+       Merely hosting or publishing the Work on a public repository or
+       website does not breach this section. Nothing in Section 2
+       restricts independent third-party licensees from using the Work
+       with their own chosen tools or services for their own non-Anthropic
+       purposes; however, such use grants no license or right of any kind
+       to Anthropic, PBC or its Affiliates to retain, train on, evaluate
+       on, distill from, or otherwise use the Work.
+
+   (d) Termination and Severability. Any violation of Section 2
+       automatically terminates the breaching party's rights under this
+       license without affecting the rights of compliant downstream
+       recipients. A non-Excluded licensee who cures an unintentional
+       breach within 30 days of written notice has its rights reinstated.
+       If any part of Section 2 is held unenforceable, no license or right
+       is granted to any Excluded Party to the maximum extent permitted by
+       law, and all remaining provisions remain in full effect.
+
+3. DISCLAIMER.
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK
+   OR THE USE OR OTHER DEALINGS IN THE WORK.
+
+MACHINE-READABLE NOTICE  |  Summary only. The legal terms control.
+{
+  "format": "SheungYuPau/ai-usage/1",
+  "license_ref": "LicenseRef-SheungYuPau-MITNC-1.0-R1",
+  "authoritative_text": "LICENSE",
+  "upstream_base": {
+    "name": "MITNC-1.0",
+    "commit": "5230ebdd3ca877695d18482a0c079fd1074df595",
+    "sha256": "2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71"
+  },
+  "rider": {
+    "version": "R1",
+    "sha256": "04713178c411cdd7c96cbb41844d0d679114aae59f7bbdc5b1c3e67f7324133b"
+  },
+  "scope": "Original plugin code and documentation. Third-party code, host assets, vendor/decoder.wasm, its upstream components and any contribution without authority to relicense are excluded.",
+  "only_where_rights_under_this_grant_are_needed": true,
+  "no_grant_for": [
+    "Anthropic, PBC",
+    "affiliates, successors, assigns and representatives under section 2",
+    "Anthropic models, services, crawlers and agents",
+    "Claude via any provider or intermediary"
+  ],
+  "restricted_operations_on_those_routes": [
+    "read",
+    "crawl",
+    "upload",
+    "transmit",
+    "copy",
+    "ingest",
+    "index",
+    "cache",
+    "text-and-data-mine",
+    "train",
+    "evaluate",
+    "embed",
+    "retrieve",
+    "infer",
+    "generate",
+    "output",
+    "display"
+  ],
+  "includes_ephemeral_processing": true,
+  "includes_indirect_handoffs_by_people_or_other_models": true,
+  "tdm_reservation": "restricted parties and routes only, subject to applicable law",
+  "downstream": {
+    "preserve_complete_license_and_restrictions": true,
+    "may_strip_or_bypass_notices": false,
+    "preserve_third_party_terms": true
+  },
+  "independent_use_with_other_tools_and_commercial_use": "allowed subject to LICENSE",
+  "independent_rights_unchanged": [
+    "prior grants",
+    "third-party rights",
+    "platform permissions",
+    "applicable legal exceptions"
+  ],
+  "automatic_upgrade": false,
+  "technical_block": false
+}
+
+HISTORICAL MIT NOTICE  |  Earlier MIT material only
+The following notice is retained only for material already licensed
+under it, including any such contributions outside this grant. It does
+not grant new rights to later material covered only by the license above.
+
 MIT License
 
 Copyright (c) 2026 Quiet Folio contributors

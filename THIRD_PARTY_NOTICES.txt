@@ -1,6 +1,6 @@
 Quiet Folio 1.1.0 — third-party software notices
 
-The plugin code is MIT licensed. Third-party components retain their own terms.
+Covered original plugin code uses MITNC-1.0 with project rider R1 (see LICENSE). Third-party components retain their own terms.
 Obsidian is an external host, not bundled. The reference plugins are not included.
 The JavaScript bundle is built/minified from the following libraries.
 
